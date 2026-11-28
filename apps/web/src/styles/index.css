@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Paleta y tipografía del diseño de FitMesh.
+   Se usan como clases de Tailwind: bg-violeta, text-tinta, border-naranja, font-sans, etc. */
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+
+  --color-lavanda: #C4C3E3;
+  --color-violeta: #504E76;
+  --color-crema: #FDF8E2;
+  --color-verde: #A3B565;
+  --color-durazno: #FCDD9D;
+  --color-naranja: #F1642E;
+  --color-tinta: #2B2A45;
+  --color-gris: #6B6A88;
+  --color-lav-suave: #E9E8F5;
+  --color-lav-clara: #F4F3FA;
+  --color-lav-fondo: #DAD9EE;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-tinta);
+  background: linear-gradient(135deg, var(--color-crema), var(--color-lav-fondo));
+  min-height: 100vh;
+}

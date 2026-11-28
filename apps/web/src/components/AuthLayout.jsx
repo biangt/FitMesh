@@ -1,0 +1,32 @@
+import { Link } from 'react-router-dom';
+
+// Marco común de Login y Registro: panel violeta a la izquierda, formulario a la derecha.
+export default function AuthLayout({ pestana, children }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="w-full max-w-4xl grid md:grid-cols-2 rounded-[22px] overflow-hidden border border-tinta bg-white">
+        <div className="relative hidden md:flex flex-col justify-center bg-violeta text-crema p-10 overflow-hidden">
+          <div className="absolute -top-10 -right-10 w-44 h-44 rounded-full bg-naranja" />
+          <div className="absolute -bottom-12 -left-8 w-40 h-40 rounded-full bg-durazno" />
+          <h1 className="relative text-4xl font-bold">FitMesh</h1>
+          <p className="relative mt-3 text-lavanda">Tus rutinas, ordenadas. Entrenadores y atletas en un mismo lugar.</p>
+        </div>
+        <div className="p-8">
+          <div className="flex gap-1 p-1 rounded-full bg-lav-suave mb-6">
+            <Link to="/login" className={tab(pestana === 'login')}>Iniciar sesión</Link>
+            <Link to="/registro" className={tab(pestana === 'registro')}>Crear cuenta</Link>
+          </div>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const tab = (activa) =>
+  `flex-1 text-center rounded-full py-2 text-sm font-medium ${activa ? 'bg-violeta text-crema' : 'text-gris'}`;
+
+export const estiloInput =
+  'w-full rounded-full border border-lavanda bg-lav-clara px-4 py-2.5 outline-none focus:border-violeta';
+export const estiloBoton =
+  'w-full rounded-full bg-naranja text-white font-semibold py-2.5 disabled:opacity-60';

@@ -1,0 +1,91 @@
+// Capa "service": acá viven las REGLAS de negocio.
+// No sabe nada de HTTP (req/res) ni de SQL: usa el model para los datos.
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { jwtSecret, jwtExpiresIn } = require('../config/env');
+const usuarios = require('../models/usuarios.model');
+const agrupaciones = require('../models/agrupaciones.model');
+const { normalizarCodigo } = require('../utils/codigos');
+const httpError = require('../utils/httpError');
+
+// El superadmin no se registra solo: se crea con el seed.
+const ROLES_REGISTRABLES = ['entrenador', 'atleta'];
+
+function registrar({ nombre, email, password, rol, codigoDueno }) {
+  nombre = (nombre || '').trim();
+  email = (email || '').trim().toLowerCase();
+
+  if (!nombre || !email || !password || !rol) {
+    throw httpError(400, 'Faltan datos: nombre, email, password y rol son obligatorios');
+  }
+  if (!email.includes('@')) {
+    throw httpError(400, 'El email no es válido');
+  }
+  if (password.length < 8) {
+    throw httpError(400, 'La contraseña debe tener al menos 8 caracteres');
+  }
+  if (!ROLES_REGISTRABLES.includes(rol)) {
+    throw httpError(400, 'El rol debe ser "entrenador" o "atleta"');
+  }
+  if (usuarios.buscarPorEmail(email)) {
+    throw httpError(409, 'Ya existe un usuario con ese email');
+  }
+
+  // Nunca se guarda la contraseña: solo su "hash", que no se puede revertir.
+  const passwordHash = bcrypt.hashSync(password, 10);
+
+  // Profesor que llega con código de dueño: el superadmin creó su agrupación y le dio el código.
+  // Tiene que coincidir el código Y el email con el que el superadmin dio de alta la agrupación.
+  if (codigoDueno) {
+    if (rol !== 'entrenador') {
+      throw httpError(400, 'El código de dueño solo sirve para registrarse como profesor');
+    }
+    const agrupacion = agrupaciones.buscarPorCodigoDueno(normalizarCodigo(codigoDueno));
+    // Mismo mensaje si el código no existe o el email no coincide: no damos pistas.
+    if (!agrupacion || agrupacion.dueno_email !== email) {
+      throw httpError(400, 'El código de dueño no es válido para este email');
+    }
+    const dueno = usuarios.crearComoDueno({ nombre, email, passwordHash, agrupacionId: agrupacion.id });
+    if (!dueno) throw httpError(409, 'Ese código de dueño ya fue utilizado');
+    return dueno;
+  }
+
+  // Registro común: el usuario se crea SIN agrupación. Pedir ingreso es un paso aparte.
+  return usuarios.crear({ nombre, email, passwordHash, rol });
+}
+
+function login({ email, password }) {
+  email = (email || '').trim().toLowerCase();
+  const usuario = usuarios.buscarPorEmail(email);
+
+  // Mismo mensaje si falla el email o la contraseña: no le damos pistas a un atacante.
+  if (!usuario || !bcrypt.compareSync(password || '', usuario.password_hash)) {
+    throw httpError(401, 'Email o contraseña incorrectos');
+  }
+  if (usuario.activo === 0) {
+    throw httpError(403, 'Tu cuenta está desactivada');
+  }
+
+  const perfil = usuarios.buscarPorId(usuario.id);
+  const membresia = perfil.membresia;
+  const activa = membresia && membresia.estado === 'activa';
+
+  // El token es como una "pulsera" de un recital: prueba quién sos sin volver a pedir la contraseña.
+  // Solo lleva agrupación si la membresía ya fue aprobada.
+  const token = jwt.sign(
+    {
+      id: usuario.id,
+      rol: usuario.rol,
+      agrupacionId: activa ? membresia.agrupacionId : null,
+      esDueno: activa ? membresia.esDueno : false,
+    },
+    jwtSecret,
+    { expiresIn: jwtExpiresIn }
+  );
+
+  // El front usa perfil.membresia para decidir a qué pantalla mandarte
+  // (por ejemplo, "solicitud pendiente").
+  return { token, usuario: perfil };
+}
+
+module.exports = { registrar, login };

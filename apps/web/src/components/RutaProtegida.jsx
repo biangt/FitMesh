@@ -1,0 +1,10 @@
+import { Navigate } from 'react-router-dom';
+import { destinoPara, useAuth } from '../context/AuthContext.jsx';
+
+// Deja pasar solo si hay sesión y el rol coincide; si no, te manda a donde corresponde.
+export default function RutaProtegida({ rol, children }) {
+  const { usuario } = useAuth();
+  if (!usuario) return <Navigate to="/login" replace />;
+  if (rol && usuario.rol !== rol) return <Navigate to={destinoPara(usuario)} replace />;
+  return children;
+}

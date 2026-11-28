@@ -1,0 +1,9 @@
+node_modules/
+.env
+*.log
+.DS_Store
+# Base de datos local (SQLite)
+apps/api/db/*.sqlite
+apps/api/db/*.sqlite-journal
+dist/
+build/
