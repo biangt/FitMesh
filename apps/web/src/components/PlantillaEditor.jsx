@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react';
+import { api } from '../services/api.js';
+import { estiloBoton, estiloInput } from './AuthLayout.jsx';
+
+const diaVacio = () => ({ titulo: '', esDescanso: false, bloques: [] });
+const bloqueVacio = (ejercicioId) => ({
+  ejercicioId, series: '', cantidad: '', unidad: 'min', descansoSeg: '', intensidad: '', indicaciones: '',
+});
+const chico = 'rounded-xl border border-lavanda bg-white px-2 py-1.5 text-sm outline-none focus:border-violeta w-full';
+
+// Editor de una plantilla: 4 semanas, cada una con sus días ("Día 1", "Día 2"...) y bloques de ejercicios.
+export default function PlantillaEditor({ id, alVolver }) {
+  const [plan, setPlan] = useState(null);
+  const [ejercicios, setEjercicios] = useState([]);
+  const [semana, setSemana] = useState(1);
+  const [error, setError] = useState('');
+  const [guardado, setGuardado] = useState(false);
+
+  useEffect(() => {
+    Promise.all([api(`/plantillas/${id}`), api('/ejercicios')])
+      .then(([p, e]) => { setPlan(p.plantilla); setEjercicios(e.ejercicios); })
+      .catch((e) => setError(e.message));
+  }, [id]);
+
+  if (!plan) return error ? <p className="text-naranja text-sm">{error}</p> : null;
+
+  // Cambia un dato y avisa que hay cambios sin guardar
+  const editar = (fn) => {
+    setPlan((anterior) => {
+      const copia = structuredClone(anterior);
+      fn(copia);
+      return copia;
+    });
+    setGuardado(false);
+  };
+  const diasDe = (p) => p.semanas.find((s) => s.semana === semana).dias;
+
+  const agregarDia = () => editar((p) => { if (diasDe(p).length < 7) diasDe(p).push(diaVacio()); });
+  const quitarDia = (i) => editar((p) => diasDe(p).splice(i, 1));
+  const cambiarDia = (i, campo, valor) => editar((p) => { diasDe(p)[i][campo] = valor; });
+  const agregarBloque = (i) => editar((p) => diasDe(p)[i].bloques.push(bloqueVacio(ejercicios[0]?.id)));
+  const quitarBloque = (i, j) => editar((p) => diasDe(p)[i].bloques.splice(j, 1));
+  const cambiarBloque = (i, j, campo, valor) => editar((p) => { diasDe(p)[i].bloques[j][campo] = valor; });
+
+  // Copia los días de la semana actual a otra(s). Reemplaza lo que hubiera ahí.
+  function copiarSemana(destinos) {
+    if (!window.confirm(`Esto reemplaza el contenido de ${destinos.length === 1 ? `la semana ${destinos[0]}` : 'las otras semanas'}. ¿Seguir?`)) return;
+    editar((p) => {
+      const origen = structuredClone(diasDe(p));
+      for (const s of p.semanas) if (destinos.includes(s.semana)) s.dias = structuredClone(origen);
+    });
+  }
+
+  async function guardar() {
+    setError('');
+    try {
+      const { plantilla } = await api(`/plantillas/${id}`, {
+        method: 'PUT',
+        body: { nombre: plan.nombre, indicaciones: plan.indicaciones, semanas: plan.semanas },
+      });
+      setPlan(plantilla);
+      setGuardado(true);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  const dias = diasDe(plan);
+  const otras = [1, 2, 3, 4].filter((n) => n !== semana);
+
+  return (
+    <div className="space-y-4 text-left">
+      <button onClick={alVolver} className="text-sm text-gris underline">← Volver a las plantillas</button>
+      {!plan.puedeEditar && <p className="text-sm text-gris">Solo podés mirarla: la creó otra persona.</p>}
+
+      <fieldset disabled={!plan.puedeEditar} className="space-y-4">
+        <input className={estiloInput} value={plan.nombre} onChange={(e) => editar((p) => { p.nombre = e.target.value; })} placeholder="Nombre de la plantilla" />
+
+        <div className="flex gap-1 p-1 rounded-full bg-lav-suave">
+          {[1, 2, 3, 4].map((n) => (
+            <button type="button" key={n} onClick={() => setSemana(n)}
+              className={`flex-1 rounded-full py-1.5 text-sm font-medium ${semana === n ? 'bg-violeta text-crema' : 'text-gris'}`}>
+              Semana {n}
+            </button>
+          ))}
+        </div>
+
+        {dias.length === 0 && <p className="text-sm text-gris">Esta semana todavía no tiene días.</p>}
+
+        {dias.map((d, i) => (
+          <div key={i} className="rounded-2xl border border-lavanda bg-lav-clara p-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="text-violeta">Día {i + 1}</b>
+              <input className={`${chico} flex-1 min-w-32`} placeholder="Título (opcional): Series, Fondo largo…" value={d.titulo} onChange={(e) => cambiarDia(i, 'titulo', e.target.value)} />
+              <label className="text-xs text-gris flex items-center gap-1">
+                <input type="checkbox" checked={d.esDescanso} onChange={(e) => cambiarDia(i, 'esDescanso', e.target.checked)} /> Descanso
+              </label>
+              <button type="button" onClick={() => quitarDia(i)} className="text-xs text-naranja underline">Quitar día</button>
+            </div>
+
+            {!d.esDescanso && d.bloques.map((b, j) => (
+              <div key={j} className="rounded-xl bg-white border border-lavanda p-2 space-y-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                  <select className={`${chico} col-span-2`} value={b.ejercicioId ?? ''} onChange={(e) => cambiarBloque(i, j, 'ejercicioId', Number(e.target.value))}>
+                    {!ejercicios.some((x) => x.id === b.ejercicioId) && <option value={b.ejercicioId}>{b.ejercicioNombre}</option>}
+                    {ejercicios.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                  </select>
+                  <input className={chico} type="number" min="1" placeholder="Series" value={b.series ?? ''} onChange={(e) => cambiarBloque(i, j, 'series', e.target.value)} />
+                  <input className={chico} type="number" min="0" step="any" placeholder="Cantidad" value={b.cantidad ?? ''} onChange={(e) => cambiarBloque(i, j, 'cantidad', e.target.value)} />
+                  <select className={chico} value={b.unidad ?? ''} onChange={(e) => cambiarBloque(i, j, 'unidad', e.target.value)}>
+                    <option value="min">min</option><option value="km">km</option><option value="m">m</option>
+                  </select>
+                </div>
+                <div className="grid sm:grid-cols-4 gap-1.5">
+                  <input className={chico} type="number" min="0" placeholder="Pausa (seg)" value={b.descansoSeg ?? ''} onChange={(e) => cambiarBloque(i, j, 'descansoSeg', e.target.value)} />
+                  <input className={`${chico} sm:col-span-2`} placeholder="Intensidad: ritmo, zona o sensación" value={b.intensidad} onChange={(e) => cambiarBloque(i, j, 'intensidad', e.target.value)} />
+                  <button type="button" onClick={() => quitarBloque(i, j)} className="text-xs text-naranja underline">Quitar</button>
+                </div>
+                <input className={chico} placeholder="Indicaciones (opcional)" value={b.indicaciones} onChange={(e) => cambiarBloque(i, j, 'indicaciones', e.target.value)} />
+              </div>
+            ))}
+            {!d.esDescanso && (
+              <button type="button" onClick={() => agregarBloque(i)} className="text-sm text-violeta font-medium">+ Ejercicio</button>
+            )}
+          </div>
+        ))}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {dias.length < 7 && <button type="button" onClick={agregarDia} className="rounded-full border border-tinta px-4 py-1.5 text-sm">+ Día</button>}
+          {dias.length > 0 && (
+            <span className="text-xs text-gris flex items-center gap-1 flex-wrap">
+              Copiar esta semana a:
+              {otras.map((n) => <button type="button" key={n} onClick={() => copiarSemana([n])} className="rounded-full border border-lavanda px-2 py-0.5">Sem. {n}</button>)}
+              <button type="button" onClick={() => copiarSemana(otras)} className="rounded-full border border-lavanda px-2 py-0.5">Todas</button>
+            </span>
+          )}
+        </div>
+
+        <textarea className={`${estiloInput} rounded-2xl`} rows={2} placeholder="Indicaciones generales del plan (opcional)" value={plan.indicaciones} onChange={(e) => editar((p) => { p.indicaciones = e.target.value; })} />
+      </fieldset>
+
+      {error && <p className="text-naranja text-sm">{error}</p>}
+      {plan.puedeEditar && (
+        <div className="flex items-center gap-3">
+          <button onClick={guardar} className={`${estiloBoton} sm:w-auto sm:px-8`}>Guardar plantilla</button>
+          {guardado && <span className="text-sm text-verde font-medium">Guardado ✓</span>}
+        </div>
+      )}
+    </div>
+  );
+}

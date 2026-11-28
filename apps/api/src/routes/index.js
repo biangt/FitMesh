@@ -10,6 +10,9 @@ router.get('/health', (req, res) => {
 router.use('/auth', require('./auth.routes'));
 router.use('/agrupaciones', require('./agrupaciones.routes'));
 router.use('/membresias', require('./membresias.routes'));
+router.use('/alumnos', require('./alumnos.routes'));
+router.use('/ejercicios', require('./ejercicios.routes'));
+router.use('/plantillas', require('./plantillas.routes'));
 // router.use('/usuarios', require('./usuarios.routes'));
 // router.use('/plantillas', require('./plantillas.routes'));
 // router.use('/planes-alumno', require('./planesAlumno.routes'));
