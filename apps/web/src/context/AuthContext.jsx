@@ -53,6 +53,7 @@ export function destinoPara(usuario) {
   if (!usuario) return '/login';
   if (usuario.rol === 'superadmin') return '/superadmin';
   const estado = usuario.membresia?.estado;
+  if (estado === 'activa' && usuario.membresia.agrupacionEstado === 'suspendida') return '/suspendida';
   if (estado === 'activa') return usuario.rol === 'entrenador' ? '/entrenador' : '/atleta';
   if (estado === 'pendiente') return '/solicitud-pendiente';
   return '/unirme';

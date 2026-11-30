@@ -6,11 +6,12 @@ const db = require('../../src/config/db');
 const hash = bcrypt.hashSync('test1234', 10);
 
 db.transaction(() => {
-  // --- Planes de suscripción (los precios son referenciales, los de las pantallas) ---
-  const planes = db.prepare('INSERT INTO planes_suscripcion (nombre, max_alumnos, precio) VALUES (?, ?, ?)');
-  planes.run('Básico', 30, 25000);
-  const medio = planes.run('Medio', 80, 55000).lastInsertRowid;
-  planes.run('Grande', 150, 95000);
+  // --- Planes de suscripción (precios en USD por mes) ---
+  // Precios en USD por mes (ver migración 006): plan y tarifa de cada cupo extra.
+  const planes = db.prepare('INSERT INTO planes_suscripcion (nombre, max_alumnos, precio, precio_cupo_extra) VALUES (?, ?, ?, ?)');
+  planes.run('Básico', 30, 20, 1.0);
+  const medio = planes.run('Medio', 80, 45, 0.75).lastInsertRowid;
+  planes.run('Grande', 150, 75, 0.6);
 
   // --- Usuarios ---
   const usuario = db.prepare(

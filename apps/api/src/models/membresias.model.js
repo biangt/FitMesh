@@ -1,8 +1,18 @@
 // Capa "model": consultas SQL sobre las membresías (a qué agrupación pertenece cada usuario).
 const db = require('../config/db');
+const { estadoEfectivo, finDeGracia } = require('../utils/estadoAgrupacion');
 
 function aObjeto(fila) {
+  const agrupacion = fila.agrupacion_estado === undefined ? null : {
+    estado: fila.agrupacion_estado, vence_el: fila.vence_el, dias_gracia: fila.dias_gracia,
+  };
+  const estadoAgrupacion = agrupacion ? estadoEfectivo(agrupacion) : undefined;
   return {
+    // Estado de la agrupación hoy: el front lo usa para mostrar "suspendida" o el aviso de gracia
+    ...(agrupacion && {
+      agrupacionEstado: estadoAgrupacion,
+      graciaHasta: estadoAgrupacion === 'en_gracia' ? finDeGracia(agrupacion) : null,
+    }),
     id: fila.id,
     agrupacionId: fila.agrupacion_id,
     agrupacionNombre: fila.agrupacion_nombre,
@@ -15,7 +25,8 @@ function aObjeto(fila) {
 function buscarVigentePorUsuario(usuarioId) {
   const fila = db
     .prepare(
-      `SELECT m.id, m.agrupacion_id, m.es_dueno, m.estado, a.nombre AS agrupacion_nombre
+      `SELECT m.id, m.agrupacion_id, m.es_dueno, m.estado, a.nombre AS agrupacion_nombre,
+              a.estado AS agrupacion_estado, a.vence_el, a.dias_gracia
        FROM membresias m JOIN agrupaciones a ON a.id = m.agrupacion_id
        WHERE m.usuario_id = ? AND m.estado IN ('pendiente', 'activa')`
     )

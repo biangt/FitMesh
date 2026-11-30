@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { estiloBoton, estiloInput } from './AuthLayout.jsx';
 import { api } from '../services/api.js';
+import { filtrar } from '../utils/buscar.js';
+import Buscador, { SinResultados } from './Buscador.jsx';
 
 const CATEGORIAS = [
   ['correr', 'Correr'],
@@ -12,6 +14,7 @@ const CATEGORIAS = [
 export default function Ejercicios() {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
+  const [q, setQ] = useState('');
   const [nuevo, setNuevo] = useState({ nombre: '', categoria: 'correr', descripcion: '' });
 
   const cargar = useCallback(async () => {
@@ -47,6 +50,8 @@ export default function Ejercicios() {
   }
 
   if (!lista) return error ? <p className="text-naranja text-sm">{error}</p> : null;
+  const tituloDe = (c) => CATEGORIAS.find(([v]) => v === c)?.[1];
+  const visibles = filtrar(lista, q, (x) => [x.nombre, x.descripcion, tituloDe(x.categoria)]);
 
   return (
     <div className="space-y-5 text-left">
@@ -62,9 +67,11 @@ export default function Ejercicios() {
         <button className={estiloBoton}>Agregar</button>
       </form>
       {error && <p className="text-naranja text-sm">{error}</p>}
+      {lista.length > 0 && <Buscador valor={q} alCambiar={setQ} placeholder="Buscar ejercicio por nombre o descripción" />}
+      {lista.length > 0 && visibles.length === 0 && <SinResultados consulta={q} />}
 
       {CATEGORIAS.map(([clave, titulo]) => {
-        const items = lista.filter((x) => x.categoria === clave);
+        const items = visibles.filter((x) => x.categoria === clave);
         if (!items.length) return null;
         return (
           <section key={clave} className="space-y-2">

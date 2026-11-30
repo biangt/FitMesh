@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
+import { filtrar } from '../utils/buscar.js';
+import Buscador, { SinResultados } from './Buscador.jsx';
 
 // Lista de pedidos de ingreso. Solo la ve (y la API solo la permite) la persona dueña.
 export default function Solicitudes() {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
+  const [q, setQ] = useState('');
 
   const cargar = useCallback(async () => {
     try {
@@ -29,12 +32,15 @@ export default function Solicitudes() {
   if (!lista) return error ? <p className="text-naranja text-sm">{error}</p> : null;
 
   const btn = 'rounded-full px-3 py-1 text-xs font-medium border';
+  const visibles = filtrar(lista, q, (s) => [s.nombre, s.email, s.rol === 'atleta' ? 'alumno' : 'profesor']);
   return (
     <section className="text-left space-y-2">
       <h2 className="font-semibold text-violeta">Solicitudes de ingreso ({lista.length})</h2>
       {error && <p className="text-naranja text-sm">{error}</p>}
       {lista.length === 0 && <p className="text-gris text-sm">No hay solicitudes pendientes.</p>}
-      {lista.map((s) => (
+      {lista.length > 0 && <Buscador valor={q} alCambiar={setQ} placeholder="Buscar por nombre, email o tipo (alumno/profesor)" />}
+      {lista.length > 0 && visibles.length === 0 && <SinResultados consulta={q} />}
+      {visibles.map((s) => (
         <div key={s.id} className="rounded-2xl border border-lavanda bg-lav-clara p-3 space-y-2">
           <p className="text-sm"><b>{s.nombre}</b> · {s.rol === 'atleta' ? 'alumno' : 'profesor'}<br /><span className="text-gris">{s.email}</span></p>
           <div className="flex flex-wrap gap-2">

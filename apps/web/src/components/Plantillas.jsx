@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
+import { filtrar } from '../utils/buscar.js';
 import { estiloInput } from './AuthLayout.jsx';
+import Buscador, { SinResultados } from './Buscador.jsx';
 import PlantillaEditor from './PlantillaEditor.jsx';
 
 // Lista de plantillas de la agrupación; al elegir una se abre el editor.
@@ -9,6 +11,7 @@ export default function Plantillas() {
   const [abierta, setAbierta] = useState(null);
   const [nombre, setNombre] = useState('');
   const [error, setError] = useState('');
+  const [q, setQ] = useState('');
 
   const cargar = useCallback(async () => {
     try {
@@ -46,6 +49,7 @@ export default function Plantillas() {
   if (!lista) return error ? <p className="text-naranja text-sm">{error}</p> : null;
 
   const btn = 'rounded-full px-3 py-1 text-xs font-medium border border-tinta';
+  const visibles = filtrar(lista, q, (p) => [p.nombre, p.creador]);
   return (
     <div className="space-y-4 text-left">
       <p className="text-sm text-gris">Reutilizá planes para varios alumnos. Al asignar una plantilla se crea una copia individual.</p>
@@ -55,7 +59,9 @@ export default function Plantillas() {
       </form>
       {error && <p className="text-naranja text-sm">{error}</p>}
       {lista.length === 0 && <p className="text-sm text-gris">Todavía no hay plantillas.</p>}
-      {lista.map((p) => (
+      {lista.length > 0 && <Buscador valor={q} alCambiar={setQ} placeholder="Buscar plantilla por nombre o creador" />}
+      {lista.length > 0 && visibles.length === 0 && <SinResultados consulta={q} />}
+      {visibles.map((p) => (
         <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-lavanda bg-lav-clara p-3">
           <div className="text-sm">
             <b>{p.nombre}</b><br />

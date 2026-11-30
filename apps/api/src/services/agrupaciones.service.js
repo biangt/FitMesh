@@ -4,8 +4,6 @@ const planes = require('../models/planesSuscripcion.model');
 const { generarCodigo } = require('../utils/codigos');
 const httpError = require('../utils/httpError');
 
-const MS_POR_DIA = 24 * 60 * 60 * 1000;
-
 function hoyISO() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -26,22 +24,7 @@ function codigoNuevo() {
   throw httpError(500, 'No se pudo generar un código único, probá de nuevo');
 }
 
-// Estado que realmente aplica HOY:
-//  - "suspendida" manual del superadmin: se respeta siempre.
-//  - Pasó el vencimiento: durante los días de gracia queda "en_gracia" (funciona con aviso);
-//    pasada la gracia queda "suspendida".
-function estadoEfectivo(agrupacion, hoy = hoyISO()) {
-  if (agrupacion.estado === 'suspendida') return 'suspendida';
-  if (agrupacion.vence_el && hoy > agrupacion.vence_el) {
-    const finGracia = new Date(
-      new Date(agrupacion.vence_el + 'T00:00:00Z').getTime() + agrupacion.dias_gracia * MS_POR_DIA
-    )
-      .toISOString()
-      .slice(0, 10);
-    return hoy <= finGracia ? 'en_gracia' : 'suspendida';
-  }
-  return agrupacion.estado;
-}
+const { estadoEfectivo } = require('../utils/estadoAgrupacion');
 
 // El superadmin da de alta una agrupación para un cliente que todavía no se registró.
 // Devuelve los dos códigos: el de invitación (para alumnos y profes) y el de dueño (de un solo uso).
@@ -95,6 +78,8 @@ function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superadminId)
   };
 }
 
+const redondear = (n) => Math.round(n * 100) / 100;
+
 function listar() {
   return agrupaciones.listarParaSuperadmin().map((fila) => ({
     id: fila.id,
@@ -105,10 +90,86 @@ function listar() {
     plan: { id: fila.plan_id, nombre: fila.plan_nombre, maxAlumnos: fila.max_alumnos },
     cuposExtra: fila.cupos_extra,
     limiteEfectivo: fila.max_alumnos + fila.cupos_extra,
+    // Plata (USD por mes): plan + extras vigentes
+    precioPlan: fila.plan_precio,
+    tarifaCupoExtra: fila.precio_cupo_extra,
+    extrasMensual: redondear(fila.extras_mensual),
+    totalMensual: redondear(fila.plan_precio + fila.extras_mensual),
     alumnosActivos: fila.alumnos_activos,
     estado: estadoEfectivo(fila),
+    estadoManual: fila.estado,
     venceEl: fila.vence_el,
+    codigoInvitacion: fila.codigo_invitacion,
+    codigoDueno: fila.codigo_dueno || null, // null = ya fue canjeado
   }));
 }
 
-module.exports = { crear, listar, estadoEfectivo };
+function existente(id) {
+  const fila = agrupaciones.buscarPorId(Number(id));
+  if (!fila) throw httpError(404, 'La agrupación no existe');
+  return fila;
+}
+
+const detalle = (id) => listar().find((a) => a.id === Number(id));
+
+function planesDisponibles() {
+  return planes.listarActivos().map((p) => ({ id: p.id, nombre: p.nombre, maxAlumnos: p.max_alumnos, precio: p.precio, precioCupoExtra: p.precio_cupo_extra }));
+}
+
+// Suspender es manual y se respeta siempre; reactivar vuelve a "activa" (el vencimiento sigue mandando).
+function suspender(id) {
+  existente(id);
+  agrupaciones.cambiarEstado(Number(id), 'suspendida');
+  return detalle(id);
+}
+
+function reactivar(id) {
+  existente(id);
+  agrupaciones.cambiarEstado(Number(id), 'activa');
+  return detalle(id);
+}
+
+function renovar(id, { venceEl }) {
+  existente(id);
+  if (!esFechaValida(venceEl)) throw httpError(400, 'La fecha de vencimiento debe tener el formato AAAA-MM-DD');
+  if (venceEl < hoyISO()) throw httpError(400, 'La nueva fecha no puede ser anterior a hoy');
+  agrupaciones.cambiarVencimiento(Number(id), venceEl);
+  return detalle(id);
+}
+
+function cambiarPlan(id, { planId }, superadminId) {
+  const fila = existente(id);
+  const plan = planes.buscarPorId(Number(planId));
+  if (!plan || !plan.activo) throw httpError(400, 'El plan elegido no existe o no está activo');
+  if (plan.id === fila.plan_id) throw httpError(400, 'La agrupación ya tiene ese plan');
+  agrupaciones.cambiarPlan(fila.id, fila.plan_id, plan.id, superadminId);
+  return detalle(id);
+}
+
+function agregarCupos(id, { cantidad, desde, hasta, monto, nota }, superadminId) {
+  existente(id);
+  cantidad = Number(cantidad);
+  desde = desde || hoyISO();
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 1000) throw httpError(400, 'La cantidad de cupos debe ser un entero entre 1 y 1000');
+  if (!esFechaValida(desde) || !esFechaValida(hasta)) throw httpError(400, 'Las fechas deben tener el formato AAAA-MM-DD');
+  if (hasta < desde) throw httpError(400, 'La fecha "hasta" no puede ser anterior a "desde"');
+  const m = monto === '' || monto === null || monto === undefined ? null : Number(String(monto).replace(',', '.'));
+  if (m !== null && !(m >= 0)) throw httpError(400, 'El monto no es válido');
+  agrupaciones.agregarCupoExtra(Number(id), { cantidad, desde, hasta, monto: m, nota: String(nota || '').trim().slice(0, 300) || null }, superadminId);
+  return detalle(id);
+}
+
+// Todo lo que el superadmin necesita para revisar una agrupación (cupos y cambios de plan).
+function historial(id) {
+  const fila = existente(id);
+  const tarifa = planes.buscarPorId(fila.plan_id).precio_cupo_extra;
+  return {
+    cupos: agrupaciones.listarCuposExtra(Number(id)).map((c) => ({
+      id: c.id, cantidad: c.cantidad, desde: c.vigente_desde, hasta: c.vigente_hasta,
+      monto: c.monto_acordado, montoMensual: redondear(c.monto_acordado ?? c.cantidad * tarifa), nota: c.nota || '', vigente: hoyISO() >= c.vigente_desde && hoyISO() <= c.vigente_hasta,
+    })),
+    cambiosDePlan: agrupaciones.historialPlanes(Number(id)).map((c) => ({ fecha: c.cambiado_en.slice(0, 10), anterior: c.anterior, nuevo: c.nuevo })),
+  };
+}
+
+module.exports = { crear, listar, estadoEfectivo, planesDisponibles, suspender, reactivar, renovar, cambiarPlan, agregarCupos, historial };

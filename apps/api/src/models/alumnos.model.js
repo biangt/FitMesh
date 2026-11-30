@@ -36,4 +36,33 @@ function marcarCuota(alumnoId, estado) {
   db.prepare('UPDATE alumnos SET cuota_estado = ? WHERE usuario_id = ?').run(estado, alumnoId);
 }
 
-module.exports = { listarDeEntrenador, listarSinAsignar, buscar, cambiarEntrenador, marcarCuota };
+// Datos de la ficha del alumno (los de salud salen aparte, de registros_medida)
+function datosFicha(alumnoId, agrupacionId) {
+  return db
+    .prepare(
+      `SELECT u.id, u.nombre, u.email, a.entrenador_id, a.fecha_nac, a.altura_cm, a.alimentacion, a.patologias, a.cuota_estado, a.cuota_vence_el, m.resuelta_en AS desde
+       FROM alumnos a JOIN usuarios u ON u.id = a.usuario_id
+       JOIN membresias m ON m.usuario_id = u.id AND m.estado = 'activa'
+       WHERE u.id = ? AND m.agrupacion_id = ?`
+    )
+    .get(alumnoId, agrupacionId);
+}
+
+// Últimas sesiones marcadas por los alumnos de este profesor
+function seguimientoDe(entrenadorId, soloConComentario) {
+  return db
+    .prepare(
+      `SELECT r.id, r.fecha, r.estado, r.comentario, s.semana, s.dia, s.titulo, p.nombre AS plan,
+              u.id AS alumno_id, u.nombre AS alumno
+       FROM sesiones_realizadas r
+       JOIN plan_sesiones s ON s.id = r.sesion_id
+       JOIN planes p ON p.id = s.plan_id
+       JOIN alumnos a ON a.usuario_id = p.alumno_id
+       JOIN usuarios u ON u.id = a.usuario_id
+       WHERE a.entrenador_id = ? ${soloConComentario ? "AND r.comentario IS NOT NULL" : ''}
+       ORDER BY r.fecha DESC, r.id DESC LIMIT 60`
+    )
+    .all(entrenadorId);
+}
+
+module.exports = { datosFicha, seguimientoDe, listarDeEntrenador, listarSinAsignar, buscar, cambiarEntrenador, marcarCuota };

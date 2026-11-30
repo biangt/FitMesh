@@ -62,14 +62,19 @@ function listarParaSuperadmin() {
     .prepare(
       `SELECT
          a.id, a.nombre, a.localidad, a.estado, a.vence_el, a.dias_gracia, a.dueno_email,
-         p.id AS plan_id, p.nombre AS plan_nombre, p.max_alumnos,
+         a.codigo_invitacion, a.codigo_dueno,
+         p.id AS plan_id, p.nombre AS plan_nombre, p.max_alumnos, p.precio AS plan_precio, p.precio_cupo_extra,
          (SELECT u.nombre FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
             WHERE m.agrupacion_id = a.id AND m.es_dueno = 1 AND m.estado = 'activa') AS dueno_nombre,
          (SELECT COUNT(*) FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
             WHERE m.agrupacion_id = a.id AND m.estado = 'activa' AND u.rol = 'atleta') AS alumnos_activos,
          (SELECT COALESCE(SUM(c.cantidad), 0) FROM cupos_extra c
             WHERE c.agrupacion_id = a.id
-              AND date('now') BETWEEN c.vigente_desde AND c.vigente_hasta) AS cupos_extra
+              AND date('now') BETWEEN c.vigente_desde AND c.vigente_hasta) AS cupos_extra,
+         -- USD/mes de los extras vigentes: el monto acordado si existe, y si no cantidad x tarifa del plan
+         (SELECT COALESCE(SUM(COALESCE(c.monto_acordado, c.cantidad * p.precio_cupo_extra)), 0) FROM cupos_extra c
+            WHERE c.agrupacion_id = a.id
+              AND date('now') BETWEEN c.vigente_desde AND c.vigente_hasta) AS extras_mensual
        FROM agrupaciones a
        JOIN planes_suscripcion p ON p.id = a.plan_id
        ORDER BY a.nombre`
@@ -77,7 +82,47 @@ function listarParaSuperadmin() {
     .all();
 }
 
-module.exports = { existePorNombreYLocalidad, buscarPorCodigoDueno, existeCodigo, crearConAlta, buscarPorId, listarParaSuperadmin };
+function cambiarEstado(id, estado) {
+  db.prepare('UPDATE agrupaciones SET estado = ? WHERE id = ?').run(estado, id);
+}
+
+function cambiarVencimiento(id, venceEl) {
+  db.prepare('UPDATE agrupaciones SET vence_el = ? WHERE id = ?').run(venceEl, id);
+}
+
+// El cambio de plan y su registro en el historial van juntos (transacción).
+function cambiarPlan(id, planAnterior, planNuevo, superadminId) {
+  db.transaction(() => {
+    db.prepare('UPDATE agrupaciones SET plan_id = ? WHERE id = ?').run(planNuevo, id);
+    db.prepare('INSERT INTO cambios_plan_agrupacion (agrupacion_id, plan_anterior, plan_nuevo, cambiado_por) VALUES (?, ?, ?, ?)')
+      .run(id, planAnterior, planNuevo, superadminId);
+  })();
+}
+
+function agregarCupoExtra(id, { cantidad, desde, hasta, monto, nota }, superadminId) {
+  db.prepare(
+    `INSERT INTO cupos_extra (agrupacion_id, cantidad, vigente_desde, vigente_hasta, monto_acordado, nota, creado_por)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, cantidad, desde, hasta, monto, nota, superadminId);
+}
+
+function listarCuposExtra(id) {
+  return db.prepare('SELECT id, cantidad, vigente_desde, vigente_hasta, monto_acordado, nota FROM cupos_extra WHERE agrupacion_id = ? ORDER BY vigente_hasta DESC').all(id);
+}
+
+function historialPlanes(id) {
+  return db
+    .prepare(
+      `SELECT c.cambiado_en, pa.nombre AS anterior, pn.nombre AS nuevo
+       FROM cambios_plan_agrupacion c
+       LEFT JOIN planes_suscripcion pa ON pa.id = c.plan_anterior
+       JOIN planes_suscripcion pn ON pn.id = c.plan_nuevo
+       WHERE c.agrupacion_id = ? ORDER BY c.id DESC`
+    )
+    .all(id);
+}
+
+module.exports = { cambiarEstado, cambiarVencimiento, cambiarPlan, agregarCupoExtra, listarCuposExtra, historialPlanes, existePorNombreYLocalidad, buscarPorCodigoDueno, existeCodigo, crearConAlta, buscarPorId, listarParaSuperadmin };
 
 // Busca por código de invitación ignorando mayúsculas, guiones y espacios.
 function buscarPorCodigoInvitacion(codigoNormalizado) {

@@ -20,3 +20,6 @@ exports.cuota = manejar((req, res) => {
   service.marcarCuota(req.user.id, Number(req.params.id), req.body?.estado);
   res.json({ ok: true });
 });
+exports.ficha = manejar((req, res) => res.json(service.ficha(req.user.id, Number(req.params.id))));
+exports.seguimiento = manejar((req, res) =>
+  res.json({ sesiones: service.seguimientoGeneral(req.user.id, req.query.soloComentarios === '1') }));

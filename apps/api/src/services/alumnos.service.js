@@ -2,6 +2,10 @@
 const httpError = require('../utils/httpError');
 const alumnos = require('../models/alumnos.model');
 const membresias = require('../models/membresias.model');
+const seguimiento = require('../models/seguimiento.model');
+const plantillas = require('../models/plantillas.model');
+const { situacionDe } = require('./planes.service');
+const { hoy, semanaDelPlan, edadDe } = require('../utils/fechas');
 
 // El profesor tiene que tener membresía ACTIVA (se lee de la base, no del token)
 function agrupacionDe(usuarioId) {
@@ -21,7 +25,19 @@ function listar(usuarioId, vista) {
   const filas = vista === 'sin-asignar'
     ? alumnos.listarSinAsignar(agrupacionId)
     : alumnos.listarDeEntrenador(agrupacionId, usuarioId);
-  return filas.map(formato);
+  const lista = filas.map(formato);
+  if (vista !== 'sin-asignar') for (const a of lista) a.plan = resumenPlan(a.id);
+  return lista;
+}
+
+// El plan que le corresponde hoy al alumno (en curso, o el próximo programado), en una línea
+function resumenPlan(alumnoId) {
+  const h = hoy();
+  const planes = plantillas.listarPlanesDeAlumno(alumnoId).filter((p) => p.estado === 'activo');
+  const p = planes.find((x) => situacionDe(x) === 'en_curso') || planes.filter((x) => situacionDe(x) === 'programado').pop();
+  if (!p) return null;
+  const enCurso = situacionDe(p) === 'en_curso';
+  return { nombre: p.nombre, situacion: enCurso ? 'en_curso' : 'programado', semana: enCurso ? semanaDelPlan(p.fecha_inicio, h) : null, fechaInicio: p.fecha_inicio };
 }
 
 function asignarme(usuarioId, alumnoId) {
@@ -46,4 +62,54 @@ function marcarCuota(usuarioId, alumnoId, estado) {
   alumnos.marcarCuota(alumnoId, estado);
 }
 
-module.exports = { listar, asignarme, soltar, marcarCuota };
+// Ficha del alumno: solo para su profesor asignado (incluye datos de salud, que no ve nadie más)
+// Promedio de peso por mes (YYYY-MM), del más viejo al más nuevo. Así el profe ve la tendencia sin ruido diario.
+function pesosPorMes(registros) {
+  const meses = new Map();
+  for (const r of registros) {
+    if (r.peso_kg === null) continue;
+    const mes = r.fecha.slice(0, 7);
+    const m = meses.get(mes) || { mes, suma: 0, registros: 0 };
+    m.suma += r.peso_kg;
+    m.registros += 1;
+    meses.set(mes, m);
+  }
+  return [...meses.values()]
+    .map((m) => ({ mes: m.mes, kg: Math.round((m.suma / m.registros) * 10) / 10, registros: m.registros }))
+    .sort((x, y) => x.mes.localeCompare(y.mes));
+}
+
+function ficha(usuarioId, alumnoId) {
+  const agrupacionId = agrupacionDe(usuarioId);
+  const a = alumnos.datosFicha(alumnoId, agrupacionId);
+  if (!a || a.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
+  const registros = seguimiento.listarMedidas(a.id);
+  const ultimoPeso = registros.find((r) => r.peso_kg !== null);
+  const ultimoComentario = registros.find((r) => r.comentario_salud);
+  return {
+    alumno: {
+      id: a.id, nombre: a.nombre, email: a.email, desde: (a.desde || '').slice(0, 10), alturaCm: a.altura_cm,
+      fechaNac: a.fecha_nac, edad: a.fecha_nac ? edadDe(a.fecha_nac) : null,
+      alimentacion: a.alimentacion || '', patologias: a.patologias || '',
+      cuotaEstado: a.cuota_estado, cuotaVenceEl: a.cuota_vence_el,
+    },
+    plan: resumenPlan(a.id),
+    ultimoPeso: ultimoPeso ? { fecha: ultimoPeso.fecha, kg: ultimoPeso.peso_kg } : null,
+    comentarioSalud: ultimoComentario ? { fecha: ultimoComentario.fecha, texto: ultimoComentario.comentario_salud } : null,
+    pesosMensuales: pesosPorMes(registros),
+    sesiones: seguimiento.historial(a.id).map((r) => ({
+      id: r.id, fecha: r.fecha, estado: r.estado, comentario: r.comentario || '', semana: r.semana, dia: r.dia, titulo: r.titulo || '', plan: r.plan,
+    })),
+  };
+}
+
+// Lo que completaron y comentaron los alumnos de este profesor
+function seguimientoGeneral(usuarioId, soloConComentario) {
+  agrupacionDe(usuarioId);
+  return alumnos.seguimientoDe(usuarioId, soloConComentario).map((r) => ({
+    id: r.id, fecha: r.fecha, estado: r.estado, comentario: r.comentario || '', semana: r.semana, dia: r.dia,
+    titulo: r.titulo || '', plan: r.plan, alumnoId: r.alumno_id, alumno: r.alumno,
+  }));
+}
+
+module.exports = { listar, ficha, seguimientoGeneral, asignarme, soltar, marcarCuota };

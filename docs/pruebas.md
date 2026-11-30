@@ -28,7 +28,21 @@ El código de dueño se gasta al usarlo. Para volver a probarlo, reiniciá la ba
 
 1. **Alumno nuevo:** Crear cuenta (alumno) → Unirme con `RUNNERS-DEMO` → queda pendiente → entrar como `entrenador@` en otra ventana (incógnito) → Solicitudes → Aprobar → el alumno toca "Actualizar" y pasa a su panel.
 2. **Asignarse un alumno:** entrar como `entrenador2@` → pestaña "Sin asignar" → "Asignármelo" → pestaña "Mis alumnos" → cuota / Desvincular.
-3. **Registro de dueño:** ver código `DUEN-DEM2` arriba.
+3. **Plantilla de plan:** entrar como profesor → pestaña Plantillas → Nueva → "+ Día", "+ Ejercicio" (ej.: Series, 6 series, 400 m, pausa 90 s) → "Copiar esta semana a… Todas" → Guardar. Recargar la página y reabrirla para comprobar que se guardó. `entrenador2@` puede verla pero no editarla (solo el creador o el dueño).
+4. **Asignar un plan a un alumno:** como `entrenador@`, pestaña "Mis alumnos" → botón "Plan" de un alumno → elegir plantilla → "Crear plan" (queda en borrador) → ajustar lo que haga falta → elegir fecha de inicio → "Asignar plan". El plan queda asignado por 4 semanas desde esa fecha. Un alumno puede tener varios planes asignados siempre que sus fechas no se pisen: el que incluye a hoy está "En curso", los que empiezan después están "Programados" y los que ya pasaron quedan en "Anteriores", sin tocar nada. Al crear el siguiente, la fecha de inicio sugerida es el día después de que termina el último. "Finalizar plan" corta el plan en curso hoy y libera esas fechas. Al ajustar un plan activo no se pierde el seguimiento de los días que no se borran.
+5. **Vista del alumno:** con un plan en curso (paso 4), entrar como `atleta@fitmesh.test` → "Mi plan" → tocar un día → "Finalizar entrenamiento" → "La hice" o "No pude" + comentario → "Guardar". Revisar la pestaña "Historial" y cargar un peso en "Mis datos". Para verlo como en un celular: F12 → ícono de dispositivo móvil.
+6b. **Perfil del alumno:** como `atleta@`, pestaña "Mis datos" → cargar fecha de nacimiento (se ve la edad), altura, alimentación (botones) y patologías → "Guardar perfil". Después, como `entrenador@`, "Ficha" de ese alumno muestra edad, altura, alimentación y patologías. `entrenador2@` recibe 404.
+6. **Ficha y seguimiento (profe):** como `entrenador@`, en "Mis alumnos" tocar "Ficha" de un alumno: peso, altura, cuota, comentario de salud, evolución del peso y sesiones con comentarios. La pestaña "Seguimiento" junta lo que marcaron todos sus alumnos. Los datos de salud los ve solo el profe asignado: probar con `entrenador2@` que no puede abrir esa ficha.
+7. **Registro de dueño:** ver código `DUEN-DEM2` arriba.
+8. **Superadmin:** entrar como `admin@fitmesh.test` → lista de agrupaciones. Probar: "+ Nueva agrupación" (muestra los dos códigos), Suspender/Reactivar, Renovar, Cambiar plan y Cupos extra (el límite de alumnos suma los extras vigentes).
+10. **Ficha con gráfico y meses (profe):** en la ficha de un alumno con pesos cargados en varios meses se ve el gráfico de promedio mensual (meses abajo, kg a la izquierda) y el historial de sesiones agrupado por mes (el más reciente abierto, los demás se abren al tocarlos). La pestaña "Seguimiento" también agrupa por mes.
+11. **Precios y total (superadmin):** el panel muestra el total por mes (planes + cupos extra de las agrupaciones no suspendidas), el total de cada agrupación y, al cargar cupos extra, el monto sugerido. Valores en `docs/precios.md`.
+12. **Pestañas del profe:** desde la ficha de un alumno, tocar "Sin asignar" (o cualquier pestaña) cambia directo; tocar la pestaña activa vuelve a su pantalla principal.
+13. **Agrupación suspendida:** como `admin@`, "Suspender" a Runners Demo. Entrá como `entrenador@` o `atleta@`: te lleva a la pantalla "Agrupación suspendida" (la API responde 403 con `codigo: AGRUPACION_SUSPENDIDA`). "Reactivar" y "Volver a probar" te devuelve a tu panel. Si estaba con la sesión abierta, al próxima acción también te manda a esa pantalla.
+14. **Vencimiento y gracia:** con "Renovar" ponele a una agrupación una fecha pasada: hasta 7 días después sigue funcionando y el profe ve un aviso naranja con la fecha límite; pasada la gracia queda suspendida sola.
+15. **Cupo:** si la agrupación está al límite (plan + extras vigentes), aprobar un alumno nuevo devuelve 409 "alcanzó su límite"; al sumar un cupo extra se puede aprobar.
+16. **Buscadores:** hay caja de búsqueda (sin distinguir mayúsculas ni tildes; con varias palabras deben aparecer todas) en: superadmin (nombre, localidad, dueño, email, códigos y plan, más filtro por estado), Mis alumnos y Sin asignar (nombre, email, plan), Plantillas (nombre, creador), Ejercicios (nombre, descripción, categoría), Seguimiento (alumno, plan, sesión, comentario), Solicitudes, la ficha del alumno (sus sesiones y comentarios) y el Historial del alumno (mes, sesión, comentario). Al buscar en sesiones se abren todos los meses con resultados.
+9. **Perfil en modo lectura:** como `atleta@`, después de guardar "Mi perfil" se ve fijo con el botón "Editar mis datos" (y "Cancelar" descarta los cambios).
 
 ## Puertos
 
@@ -96,7 +110,15 @@ La respuesta trae `codigoInvitacion` (para alumnos y profesores) y `codigoDueno`
 | `POST /api/auth/register` | público | Crea cuenta (con `codigoDueno` opcional para el dueño) |
 | `POST /api/auth/login` | público | Devuelve token + usuario |
 | `GET /api/auth/me` | con sesión | Datos del usuario y su membresía |
-| `GET/POST /api/agrupaciones` | superadmin | Listar / crear agrupaciones |
+| `GET/POST /api/agrupaciones` | superadmin | Listar (con plan, cupos, estado y códigos) / crear agrupaciones |
+| `GET /api/agrupaciones/planes` | superadmin | Planes de suscripción disponibles |
+| `POST /api/agrupaciones/:id/suspender` / `reactivar` | superadmin | Suspensión manual (se respeta siempre) / volver a activa |
+| `POST /api/agrupaciones/:id/renovar` | superadmin | `{venceEl}` nueva fecha de vencimiento |
+| `POST /api/agrupaciones/:id/plan` | superadmin | `{planId}` cambia el plan y lo deja en el historial |
+| `POST /api/agrupaciones/:id/cupos` | superadmin | `{cantidad, hasta, desde?, monto?, nota?}` cupo extra con vigencia |
+| `GET /api/agrupaciones/:id/historial` | superadmin | Cupos extra y cambios de plan |
+
+Las rutas de profes y alumnos (`/alumnos`, `/plantillas`, `/planes`, `/ejercicios`, `/mi`) responden 403 `AGRUPACION_SUSPENDIDA` si su agrupación está suspendida (a mano o por vencimiento + gracia). `/auth/login` y `/auth/me` siguen andando e incluyen `membresia.agrupacionEstado` (`activa`, `en_gracia` o `suspendida`) y `graciaHasta`.
 | `POST /api/membresias/solicitar` | alumno/profesor | Pedir ingreso con `{codigo}` |
 | `DELETE /api/membresias/mia` | con sesión | Cancelar la solicitud pendiente |
 | `GET /api/membresias/pendientes` | dueño | Solicitudes por resolver |
@@ -106,13 +128,30 @@ La respuesta trae `codigoInvitacion` (para alumnos y profesores) y `codigoDueno`
 | `GET /api/ejercicios` | profesor | Biblioteca de ejercicios (la primera vez se carga la inicial de running) |
 | `POST /api/ejercicios` | profesor | Crear ejercicio `{nombre, categoria, descripcion}` (categoría: correr, complementario, fuerza) |
 | `DELETE /api/ejercicios/:id` | profesor | Archivar un ejercicio |
+| `GET/POST /api/plantillas` | profesor | Listar plantillas de la agrupación / crear una vacía `{nombre}` |
+| `GET /api/plantillas/:id` | profesor | Plantilla completa: 4 semanas → días → bloques |
+| `PUT /api/plantillas/:id` | creador o dueño | Guarda todo el contenido de una vez `{nombre, indicaciones, semanas}` |
+| `DELETE /api/plantillas/:id` | creador o dueño | Elimina la plantilla (los planes ya asignados quedan) |
+| `GET /api/planes/alumno/:alumnoId` | profesor del alumno | Planes del alumno (`situacion`: borrador, programado, en_curso, terminado) + `sugerenciaInicio` |
+| `POST /api/planes/alumno/:alumnoId` | profesor del alumno | Copia una plantilla `{plantillaId}` como borrador para ese alumno |
+| `GET/PUT /api/planes/:id` | profesor del alumno | Ver / ajustar el plan individual (mismo formato que una plantilla) |
+| `POST /api/planes/:id/activar` | profesor del alumno | "Asignar plan" `{fechaInicio: "AAAA-MM-DD"}`: queda activo por 4 semanas |
+| `GET /api/mi/plan` | alumno | Su plan de hoy (en curso o el próximo programado): semanas, días, bloques y estado de cada sesión |
+| `POST /api/mi/sesiones/:id` | alumno | Marcar una sesión `{estado: 'hecha' \| 'omitida', comentario}` (se puede cambiar después) |
+| `GET /api/mi/historial` | alumno | Sus sesiones marcadas, de la más nueva a la más vieja |
+| `GET/POST /api/mi/medidas` | alumno | Registros de peso y comentario de salud `{pesoKg, comentarioSalud}`; devuelve `{registros}` (dato sensible: solo él y su profe asignado) |
+| `GET/PUT /api/mi/perfil` | alumno | Perfil `{fechaNac, alturaCm, alimentacion, patologias}`; devuelve también `edad` (se calcula, no se guarda) |
+| `GET /api/alumnos/:id/ficha` | profe asignado | Ficha del alumno: datos, edad, altura, alimentación, patologías, peso, salud, plan y sesiones con comentarios. Otro profe o el dueño reciben 404 |
+| `GET /api/alumnos/seguimiento` | profesor | Últimas sesiones marcadas por sus alumnos (`?soloComentarios=1` filtra) |
+| `POST /api/planes/:id/finalizar` / `cancelar` | profesor del alumno | Terminar un plan activo / descartar un borrador o cancelar un plan activo |
 
 ## Después de actualizar el código
 
-Cuando se agrega una migración nueva (por ejemplo `003_planes_running.sql`), correr `npm run migrate` con la API detenida. No hace falta reiniciar la base: las migraciones se aplican solas en orden.
+Cuando se agrega una migración nueva (por ejemplo `003_planes_running.sql`), correr `npm run migrate` con la API detenida (la última migración es `006_precios_usd.sql`). Si ves `no such column: altura_cm` (o `alimentacion`), es que falta correr `npm run migrate`. No hace falta reiniciar la base: las migraciones se aplican solas en orden.
 
 ## Errores frecuentes
 
+- **"La API no reconoce esta acción" / "Algo salió mal" tras actualizar el código**: la API sigue corriendo con el código viejo. Detenela con Ctrl+C y volvé a iniciarla (`npm run api`).
 - **`'vite' is not recognized`**: falta `npm install`.
 - **Pantalla en blanco o 401 raro**: borrá la sesión guardada en el navegador (F12 → Application → Local Storage → `fitmesh_sesion`) o cerrá sesión.
 - **`UNIQUE constraint failed: usuarios.email` al hacer seed**: la base ya tenía datos; reiniciarla (ver arriba).

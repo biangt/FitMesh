@@ -25,3 +25,65 @@ body {
   background: linear-gradient(135deg, var(--color-crema), var(--color-lav-fondo));
   min-height: 100vh;
 }
+
+/* ---------- Interacción: todos los botones "responden" al pasar el mouse ---------- */
+button,
+select,
+input[type='checkbox'],
+input[type='date'] {
+  cursor: pointer;
+}
+
+button {
+  transition: filter 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+/* Botones con fondo: se oscurecen un poco, se elevan y proyectan sombra */
+button:not(:disabled):hover {
+  filter: brightness(0.93);
+  box-shadow: 0 3px 10px rgba(43, 42, 69, 0.2);
+  transform: translateY(-1px);
+}
+
+/* Botones sin fondo (pestañas inactivas, botones con borde): se tiñen suavemente de lavanda */
+button:not(:disabled):not([class*='bg-']):hover {
+  background-color: rgba(80, 78, 118, 0.1);
+  filter: none;
+}
+
+/* Al presionar, se "hunden" */
+button:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+  box-shadow: none;
+}
+
+/* Enlaces de texto (subrayados): solo cambian de opacidad, sin sombra */
+button.underline:not(:disabled):hover {
+  background-color: transparent;
+  box-shadow: none;
+  transform: none;
+  filter: none;
+  opacity: 0.7;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Pestañas hechas con enlaces (Iniciar sesión / Crear cuenta) */
+a.rounded-full:not(.bg-violeta) {
+  transition: background-color 0.15s ease;
+}
+a.rounded-full:not(.bg-violeta):hover {
+  background-color: rgba(80, 78, 118, 0.12);
+}
+a.rounded-full.bg-violeta:hover {
+  filter: brightness(1.12);
+}
+
+/* Teclado: un aro visible al navegar con Tab */
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-naranja);
+  outline-offset: 2px;
+}

@@ -9,18 +9,21 @@ const bloqueVacio = (ejercicioId) => ({
 const chico = 'rounded-xl border border-lavanda bg-white px-2 py-1.5 text-sm outline-none focus:border-violeta w-full';
 
 // Editor de una plantilla: 4 semanas, cada una con sus días ("Día 1", "Día 2"...) y bloques de ejercicios.
-export default function PlantillaEditor({ id, alVolver }) {
+const ETIQUETAS = { borrador: 'Borrador', programado: 'Programado', en_curso: 'En curso', terminado: 'Terminado', finalizado: 'Finalizado', cancelado: 'Cancelado' };
+
+export default function PlantillaEditor({ id, alVolver, base = '/plantillas', clave = 'plantilla', fechaSugerida }) {
   const [plan, setPlan] = useState(null);
   const [ejercicios, setEjercicios] = useState([]);
   const [semana, setSemana] = useState(1);
   const [error, setError] = useState('');
   const [guardado, setGuardado] = useState(false);
+  const [fecha, setFecha] = useState(() => fechaSugerida || new Date().toLocaleDateString('en-CA')); // AAAA-MM-DD
 
   useEffect(() => {
-    Promise.all([api(`/plantillas/${id}`), api('/ejercicios')])
-      .then(([p, e]) => { setPlan(p.plantilla); setEjercicios(e.ejercicios); })
+    Promise.all([api(`${base}/${id}`), api('/ejercicios')])
+      .then(([p, e]) => { setPlan(p[clave]); setEjercicios(e.ejercicios); })
       .catch((e) => setError(e.message));
-  }, [id]);
+  }, [id, base, clave]);
 
   if (!plan) return error ? <p className="text-naranja text-sm">{error}</p> : null;
 
@@ -54,12 +57,29 @@ export default function PlantillaEditor({ id, alVolver }) {
   async function guardar() {
     setError('');
     try {
-      const { plantilla } = await api(`/plantillas/${id}`, {
+      const respuesta = await api(`${base}/${id}`, {
         method: 'PUT',
         body: { nombre: plan.nombre, indicaciones: plan.indicaciones, semanas: plan.semanas },
       });
-      setPlan(plantilla);
+      setPlan(respuesta[clave]);
       setGuardado(true);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  // Acciones de un plan de alumno: asignar (activar), finalizar, descartar/cancelar
+  async function accionPlan(ruta, body, confirmacion) {
+    if (confirmacion && !window.confirm(confirmacion)) return;
+    setError('');
+    try {
+      if (ruta === 'activar') {
+        // antes de asignar, guarda los cambios pendientes (si falla, no se asigna)
+        await api(`${base}/${id}`, { method: 'PUT', body: { nombre: plan.nombre, indicaciones: plan.indicaciones, semanas: plan.semanas } });
+      }
+      const r = await api(`${base}/${id}/${ruta}`, { method: 'POST', body });
+      if (r.plan) setPlan(r.plan);
+      else alVolver();
     } catch (e) {
       setError(e.message);
     }
@@ -71,7 +91,14 @@ export default function PlantillaEditor({ id, alVolver }) {
   return (
     <div className="space-y-4 text-left">
       <button onClick={alVolver} className="text-sm text-gris underline">← Volver a las plantillas</button>
-      {!plan.puedeEditar && <p className="text-sm text-gris">Solo podés mirarla: la creó otra persona.</p>}
+      {plan.alumno && (
+        <p className="text-sm">
+          Plan para <b>{plan.alumno.nombre}</b> ·{' '}
+          <span className="rounded-full bg-durazno px-2 py-0.5 text-xs">{ETIQUETAS[plan.situacion] || plan.situacion}</span>
+          {plan.fechaInicio && <span className="text-gris"> · {plan.fechaInicio} al {plan.fechaFin}</span>}
+        </p>
+      )}
+      {!plan.puedeEditar && <p className="text-sm text-gris">{plan.alumno ? 'Este plan ya terminó: solo se puede mirar.' : 'Solo podés mirarla: la creó otra persona.'}</p>}
 
       <fieldset disabled={!plan.puedeEditar} className="space-y-4">
         <input className={estiloInput} value={plan.nombre} onChange={(e) => editar((p) => { p.nombre = e.target.value; })} placeholder="Nombre de la plantilla" />
@@ -144,6 +171,23 @@ export default function PlantillaEditor({ id, alVolver }) {
         <div className="flex items-center gap-3">
           <button onClick={guardar} className={`${estiloBoton} sm:w-auto sm:px-8`}>Guardar plantilla</button>
           {guardado && <span className="text-sm text-verde font-medium">Guardado ✓</span>}
+        </div>
+      )}
+      {plan.alumno && plan.estado === 'borrador' && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-lavanda p-3">
+          <label className="text-sm text-gris">Empieza el <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={chico + ' !w-auto'} /></label>
+          <button onClick={() => accionPlan('activar', { fechaInicio: fecha })} className="rounded-full bg-verde border border-tinta px-4 py-1.5 text-sm font-medium">Asignar plan</button>
+          <button onClick={() => accionPlan('cancelar', {}, '¿Descartar este borrador?')} className="rounded-full border border-naranja text-naranja px-4 py-1.5 text-sm">Descartar borrador</button>
+        </div>
+      )}
+      {plan.alumno && plan.situacion === 'en_curso' && (
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-lavanda p-3">
+          <button onClick={() => accionPlan('finalizar', {}, '¿Dar el plan por terminado hoy? Las fechas que quedaban se liberan.')} className="rounded-full bg-verde border border-tinta px-4 py-1.5 text-sm font-medium">Finalizar plan</button>
+        </div>
+      )}
+      {plan.alumno && plan.situacion === 'programado' && (
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-lavanda p-3">
+          <button onClick={() => accionPlan('cancelar', {}, '¿Cancelar este plan programado?')} className="rounded-full border border-naranja text-naranja px-4 py-1.5 text-sm">Cancelar plan programado</button>
         </div>
       )}
     </div>

@@ -1,0 +1,76 @@
+// Capa "model": consultas del lado del alumno (su plan, su seguimiento y sus medidas).
+const db = require('../config/db');
+
+// Planes ya asignados (activos) del alumno, el más próximo primero
+function planesAsignados(alumnoId) {
+  return db
+    .prepare(`SELECT * FROM planes WHERE alumno_id = ? AND es_plantilla = 0 AND estado = 'activo' ORDER BY fecha_inicio`)
+    .all(alumnoId);
+}
+
+function nombreProfesor(alumnoId) {
+  const f = db
+    .prepare('SELECT e.nombre FROM alumnos a JOIN usuarios e ON e.id = a.entrenador_id WHERE a.usuario_id = ?')
+    .get(alumnoId);
+  return f ? f.nombre : null;
+}
+
+function seguimientoDelPlan(planId) {
+  return db
+    .prepare(
+      `SELECT r.sesion_id, r.estado, r.comentario, r.fecha
+       FROM sesiones_realizadas r JOIN plan_sesiones s ON s.id = r.sesion_id WHERE s.plan_id = ?`
+    )
+    .all(planId);
+}
+
+// Una sesión junto con los datos de su plan (para validar que es del alumno y está vigente)
+function buscarSesion(sesionId) {
+  return db
+    .prepare(
+      `SELECT s.id, s.es_descanso, p.alumno_id, p.estado AS plan_estado, p.fecha_inicio, p.fecha_fin
+       FROM plan_sesiones s JOIN planes p ON p.id = s.plan_id WHERE s.id = ? AND p.es_plantilla = 0`
+    )
+    .get(sesionId);
+}
+
+function registrarSesion(sesionId, estado, comentario, fecha) {
+  db.prepare(
+    `INSERT INTO sesiones_realizadas (sesion_id, estado, comentario, fecha) VALUES (?, ?, ?, ?)
+     ON CONFLICT(sesion_id) DO UPDATE SET estado = excluded.estado, comentario = excluded.comentario, fecha = excluded.fecha`
+  ).run(sesionId, estado, comentario, fecha);
+}
+
+function historial(alumnoId) {
+  return db
+    .prepare(
+      `SELECT r.id, r.fecha, r.estado, r.comentario, s.semana, s.dia, s.titulo, p.nombre AS plan
+       FROM sesiones_realizadas r
+       JOIN plan_sesiones s ON s.id = r.sesion_id
+       JOIN planes p ON p.id = s.plan_id
+       WHERE p.alumno_id = ? ORDER BY r.fecha DESC, r.id DESC`
+    )
+    .all(alumnoId);
+}
+
+function listarMedidas(alumnoId) {
+  return db
+    .prepare('SELECT id, fecha, peso_kg, comentario_salud FROM registros_medida WHERE alumno_id = ? ORDER BY fecha DESC, id DESC')
+    .all(alumnoId);
+}
+
+function crearMedida(alumnoId, fecha, pesoKg, comentario) {
+  db.prepare('INSERT INTO registros_medida (alumno_id, fecha, peso_kg, comentario_salud) VALUES (?, ?, ?, ?)')
+    .run(alumnoId, fecha, pesoKg, comentario);
+}
+
+function perfilDe(alumnoId) {
+  return db.prepare('SELECT fecha_nac, altura_cm, alimentacion, patologias FROM alumnos WHERE usuario_id = ?').get(alumnoId);
+}
+
+function guardarPerfil(alumnoId, { fechaNac, alturaCm, alimentacion, patologias }) {
+  db.prepare('UPDATE alumnos SET fecha_nac = ?, altura_cm = ?, alimentacion = ?, patologias = ? WHERE usuario_id = ?')
+    .run(fechaNac, alturaCm, alimentacion, patologias, alumnoId);
+}
+
+module.exports = { perfilDe, guardarPerfil, planesAsignados, nombreProfesor, seguimientoDelPlan, buscarSesion, registrarSesion, historial, listarMedidas, crearMedida };

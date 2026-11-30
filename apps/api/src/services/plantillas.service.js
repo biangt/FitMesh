@@ -31,10 +31,8 @@ function crear(usuarioId, nombre) {
   return plantillas.crear({ agrupacionId: m.agrupacionId, creadoPor: usuarioId, nombre });
 }
 
-function obtener(usuarioId, id) {
-  const m = contexto(usuarioId);
-  const plan = plantillas.buscar(id, m.agrupacionId);
-  if (!plan) throw httpError(404, 'Plantilla no encontrada');
+// Arma la estructura completa del plan (4 semanas → días → bloques). La usan plantillas y planes de alumno.
+function armar(plan) {
   const { dias, bloques } = plantillas.leerContenido(plan.id);
   const semanas = [1, 2, 3, 4].map((n) => ({
     semana: n,
@@ -48,10 +46,14 @@ function obtener(usuarioId, id) {
         })),
       })),
   }));
-  return {
-    id: plan.id, nombre: plan.nombre, indicaciones: plan.indicaciones || '', semanas,
-    puedeEditar: puedeEditar(plan, usuarioId, m),
-  };
+  return { id: plan.id, nombre: plan.nombre, indicaciones: plan.indicaciones || '', semanas };
+}
+
+function obtener(usuarioId, id) {
+  const m = contexto(usuarioId);
+  const plan = plantillas.buscar(id, m.agrupacionId);
+  if (!plan) throw httpError(404, 'Plantilla no encontrada');
+  return { ...armar(plan), puedeEditar: puedeEditar(plan, usuarioId, m) };
 }
 
 const numeroONull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
@@ -91,20 +93,25 @@ function validarSemanas(semanas) {
   return dias;
 }
 
-function guardar(usuarioId, id, { nombre, indicaciones, semanas }) {
-  const m = contexto(usuarioId);
-  const plan = plantillas.buscar(id, m.agrupacionId);
-  if (!plan) throw httpError(404, 'Plantilla no encontrada');
-  if (!puedeEditar(plan, usuarioId, m)) throw httpError(403, 'Solo quien creó la plantilla (o el dueño) puede editarla');
+// Valida y guarda el contenido de cualquier plan (plantilla o copia de alumno)
+function guardarContenido(plan, agrupacionId, { nombre, indicaciones, semanas }) {
   nombre = (nombre || '').trim();
   if (!nombre) throw httpError(400, 'La plantilla necesita un nombre');
 
   const dias = validarSemanas(semanas);
   const ids = [...new Set(dias.flatMap((d) => d.bloques.map((b) => b.ejercicioId)))];
-  if (plantillas.contarEjerciciosDe(m.agrupacionId, ids) !== ids.length) {
+  if (plantillas.contarEjerciciosDe(agrupacionId, ids) !== ids.length) {
     throw httpError(400, 'Hay un ejercicio que no pertenece a tu agrupación');
   }
   plantillas.reemplazarContenido(plan.id, { nombre, indicaciones: textoONull(indicaciones), dias });
+}
+
+function guardar(usuarioId, id, datos) {
+  const m = contexto(usuarioId);
+  const plan = plantillas.buscar(id, m.agrupacionId);
+  if (!plan) throw httpError(404, 'Plantilla no encontrada');
+  if (!puedeEditar(plan, usuarioId, m)) throw httpError(403, 'Solo quien creó la plantilla (o el dueño) puede editarla');
+  guardarContenido(plan, m.agrupacionId, datos);
 }
 
 function eliminar(usuarioId, id) {
@@ -115,4 +122,4 @@ function eliminar(usuarioId, id) {
   plantillas.eliminar(plan.id); // los planes ya asignados quedan, solo pierden el vínculo con la plantilla
 }
 
-module.exports = { listar, crear, obtener, guardar, eliminar };
+module.exports = { listar, crear, obtener, guardar, eliminar, armar, guardarContenido, contexto };
