@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { api, guardarSesion, leerSesion } from '../services/api.js';
+import { limpiarDatosOffline } from '../utils/pwa.js';
 
 const AuthContext = createContext(null);
 
@@ -13,6 +14,7 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     const datos = await api('/auth/login', { method: 'POST', body: { email, password } });
+    limpiarDatosOffline(); // lo guardado de la cuenta anterior no debe verse en esta
     establecer({ token: datos.token, usuario: datos.usuario });
     return datos.usuario;
   }
@@ -34,6 +36,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    limpiarDatosOffline();
     establecer(null);
   }
 

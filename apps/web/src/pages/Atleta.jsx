@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import AvisoSinConexion from '../components/AvisoSinConexion.jsx';
 import Historial from '../components/Historial.jsx';
+import InstalarApp from '../components/InstalarApp.jsx';
 import MiPlan from '../components/MiPlan.jsx';
 import MisDatos from '../components/MisDatos.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -20,6 +22,9 @@ export default function Atleta() {
           </div>
           <button onClick={logout} className="rounded-full border border-crema px-4 py-1.5 text-sm">Salir</button>
         </header>
+
+        <AvisoSinConexion />
+        <InstalarApp />
 
         <div className="flex gap-1 p-1 rounded-full bg-lav-suave">
           {PESTANAS.map(([clave, texto]) => (

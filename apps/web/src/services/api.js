@@ -31,7 +31,9 @@ export async function api(ruta, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error('No se pudo conectar con el servidor. ¿Está corriendo la API (npm run api)?');
+    throw new Error(navigator.onLine
+      ? 'No se pudo conectar con el servidor. ¿Está corriendo la API (npm run api)?'
+      : 'Sin conexión a internet. Probá de nuevo cuando tengas señal.');
   }
   const datos = await res.json().catch(() => ({}));
   if (!res.ok) {

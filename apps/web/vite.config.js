@@ -11,4 +11,11 @@ export default defineConfig({
       '/api': 'http://localhost:3000',
     },
   },
+  // npm run preview sirve la versión compilada (la única donde corre el service worker)
+  preview: {
+    port: 4173,
+    proxy: {
+      '/api': 'http://localhost:3000',
+    },
+  },
 });

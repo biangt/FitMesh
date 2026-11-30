@@ -9,6 +9,9 @@ import SolicitudPendiente from './pages/SolicitudPendiente.jsx';
 import Superadmin from './pages/Superadmin.jsx';
 import Suspendida from './pages/Suspendida.jsx';
 import Unirme from './pages/Unirme.jsx';
+import { iniciarPWA } from './utils/pwa.js';
+
+iniciarPWA(); // service worker + aviso de "instalable" (una sola vez al abrir la app)
 
 export default function App() {
   return (
