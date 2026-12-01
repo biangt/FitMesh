@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import AvisoSinConexion from './AvisoSinConexion.jsx';
 
 // Marco común de Login y Registro: panel violeta a la izquierda, formulario a la derecha.
 export default function AuthLayout({ pestana, children }) {
@@ -16,6 +17,7 @@ export default function AuthLayout({ pestana, children }) {
             <Link to="/login" className={tab(pestana === 'login')}>Iniciar sesión</Link>
             <Link to="/registro" className={tab(pestana === 'registro')}>Crear cuenta</Link>
           </div>
+          <div className="mb-4"><AvisoSinConexion corto /></div>
           {children}
         </div>
       </div>

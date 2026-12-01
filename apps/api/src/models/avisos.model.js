@@ -1,0 +1,39 @@
+// Capa "model": consultas para los avisos automáticos (los que no dependen de una acción de una persona).
+const db = require('../config/db');
+
+// Devuelve true si la clave es nueva (hay que enviar) y la deja anotada; false si ese aviso ya salió.
+function reservar(clave) {
+  return db.prepare('INSERT OR IGNORE INTO avisos_enviados (clave) VALUES (?)').run(clave).changes === 1;
+}
+
+function agrupacionesConVencimiento() {
+  return db.prepare('SELECT id, nombre, estado, vence_el, dias_gracia FROM agrupaciones WHERE vence_el IS NOT NULL').all();
+}
+
+// Planes activos que terminan entre hoy y la fecha límite
+function planesPorTerminar(desde, hasta) {
+  return db
+    .prepare(
+      `SELECT p.id, p.nombre, p.fecha_fin, p.alumno_id, a.entrenador_id
+       FROM planes p JOIN alumnos a ON a.usuario_id = p.alumno_id
+       WHERE p.es_plantilla = 0 AND p.estado = 'activo' AND p.fecha_fin BETWEEN ? AND ?`
+    )
+    .all(desde, hasta);
+}
+
+// Agrupaciones no suspendidas a mano, con alumnos activos y límite (plan + cupos extra vigentes)
+function ocupacionDeCupos() {
+  return db
+    .prepare(
+      `SELECT a.id, a.nombre, a.estado, a.vence_el, a.dias_gracia,
+              p.max_alumnos + (SELECT COALESCE(SUM(c.cantidad), 0) FROM cupos_extra c
+                               WHERE c.agrupacion_id = a.id AND date('now') BETWEEN c.vigente_desde AND c.vigente_hasta) AS limite,
+              (SELECT COUNT(*) FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
+               WHERE m.agrupacion_id = a.id AND m.estado = 'activa' AND u.rol = 'atleta') AS alumnos
+       FROM agrupaciones a JOIN planes_suscripcion p ON p.id = a.plan_id
+       WHERE a.estado <> 'suspendida'`
+    )
+    .all();
+}
+
+module.exports = { reservar, agrupacionesConVencimiento, planesPorTerminar, ocupacionDeCupos };

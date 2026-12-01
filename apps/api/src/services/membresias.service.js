@@ -3,6 +3,7 @@ const httpError = require('../utils/httpError');
 const membresias = require('../models/membresias.model');
 const agrupaciones = require('../models/agrupaciones.model');
 const { estadoEfectivo } = require('./agrupaciones.service');
+const notificar = require('./notificaciones.service');
 
 // Pedir ingreso con el código de invitación de la agrupación
 function solicitar(usuario, codigo) {
@@ -22,6 +23,7 @@ function solicitar(usuario, codigo) {
     if (String(e.code).startsWith('SQLITE_CONSTRAINT')) throw httpError(409, 'Ya tenés una solicitud en curso');
     throw e;
   }
+  notificar.nuevaSolicitud(usuario, agrupacion.id);
   return membresias.buscarVigentePorUsuario(usuario.id);
 }
 
@@ -53,6 +55,7 @@ function resolver(usuarioId, solicitudId, accion, { asignarmela } = {}) {
 
   if (accion === 'rechazar') {
     membresias.rechazar(solicitud.id, usuarioId);
+    notificar.solicitudResuelta(solicitud.usuario_id, solicitud.agrupacion_id, false);
     return;
   }
 
@@ -71,6 +74,8 @@ function resolver(usuarioId, solicitudId, accion, { asignarmela } = {}) {
     entrenadorId: esAlumno && asignarmela ? usuarioId : null,
   });
   if (!ok) throw httpError(409, 'Esa solicitud ya fue resuelta');
+  notificar.solicitudResuelta(solicitud.usuario_id, solicitud.agrupacion_id, true);
+  if (esAlumno && asignarmela) notificar.alumnoAsignado(solicitud.usuario_id, usuarioId);
 }
 
 module.exports = { solicitar, cancelar, listarPendientes, resolver };

@@ -25,6 +25,19 @@ function seguimientoDelPlan(planId) {
 }
 
 // Una sesión junto con los datos de su plan (para validar que es del alumno y está vigente)
+// Cuántas sesiones de entrenamiento (sin días de descanso) tiene el plan y cuántas se hicieron u omitieron
+function progresoDePlan(planId) {
+  return db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              COALESCE(SUM(r.estado = 'hecha'), 0) AS hechas,
+              COALESCE(SUM(r.estado = 'omitida'), 0) AS omitidas
+       FROM plan_sesiones s LEFT JOIN sesiones_realizadas r ON r.sesion_id = s.id
+       WHERE s.plan_id = ? AND s.es_descanso = 0`
+    )
+    .get(planId);
+}
+
 function buscarSesion(sesionId) {
   return db
     .prepare(
@@ -73,4 +86,4 @@ function guardarPerfil(alumnoId, { fechaNac, alturaCm, alimentacion, patologias 
     .run(fechaNac, alturaCm, alimentacion, patologias, alumnoId);
 }
 
-module.exports = { perfilDe, guardarPerfil, planesAsignados, nombreProfesor, seguimientoDelPlan, buscarSesion, registrarSesion, historial, listarMedidas, crearMedida };
+module.exports = { perfilDe, guardarPerfil, planesAsignados, nombreProfesor, seguimientoDelPlan, buscarSesion, registrarSesion, historial, listarMedidas, crearMedida, progresoDePlan };

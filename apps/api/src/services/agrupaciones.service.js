@@ -3,6 +3,7 @@ const agrupaciones = require('../models/agrupaciones.model');
 const planes = require('../models/planesSuscripcion.model');
 const { generarCodigo } = require('../utils/codigos');
 const httpError = require('../utils/httpError');
+const notificar = require('./notificaciones.service');
 
 function hoyISO() {
   return new Date().toISOString().slice(0, 10);
@@ -65,7 +66,7 @@ function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superadminId)
   );
 
   const fila = agrupaciones.buscarPorId(id);
-  return {
+  const creada = {
     id: fila.id,
     nombre: fila.nombre,
     localidad: fila.localidad,
@@ -76,6 +77,8 @@ function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superadminId)
     codigoInvitacion: fila.codigo_invitacion,
     codigoDueno: fila.codigo_dueno,
   };
+  notificar.agrupacionCreada(creada);
+  return creada;
 }
 
 const redondear = (n) => Math.round(n * 100) / 100;
@@ -120,12 +123,14 @@ function planesDisponibles() {
 function suspender(id) {
   existente(id);
   agrupaciones.cambiarEstado(Number(id), 'suspendida');
+  notificar.estadoAgrupacion(Number(id), 'suspendida');
   return detalle(id);
 }
 
 function reactivar(id) {
   existente(id);
   agrupaciones.cambiarEstado(Number(id), 'activa');
+  notificar.estadoAgrupacion(Number(id), 'reactivada');
   return detalle(id);
 }
 
@@ -134,6 +139,7 @@ function renovar(id, { venceEl }) {
   if (!esFechaValida(venceEl)) throw httpError(400, 'La fecha de vencimiento debe tener el formato AAAA-MM-DD');
   if (venceEl < hoyISO()) throw httpError(400, 'La nueva fecha no puede ser anterior a hoy');
   agrupaciones.cambiarVencimiento(Number(id), venceEl);
+  notificar.estadoAgrupacion(Number(id), 'renovada');
   return detalle(id);
 }
 

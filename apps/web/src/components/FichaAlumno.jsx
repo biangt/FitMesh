@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { fechaCorta } from '../utils/formato.js';
 import { filtrar } from '../utils/buscar.js';
+import BarraProgreso from './BarraProgreso.jsx';
 import Buscador, { SinResultados } from './Buscador.jsx';
 import GraficoPeso from './GraficoPeso.jsx';
 import SesionesPorMes from './SesionesPorMes.jsx';
@@ -55,6 +56,7 @@ export default function FichaAlumno({ alumno, alVolver, alAbrirPlanes }) {
             Alumno desde {desdeTexto(a.desde)} · {f.plan ? `Plan: ${f.plan.nombre}${f.plan.situacion === 'en_curso' ? ` (semana ${f.plan.semana}/4)` : ' (programado)'}` : 'Sin plan'}
           </p>
           <p className="text-xs text-gris">{a.email}</p>
+          {f.plan?.progreso && <div className="mt-2 w-64 max-w-full"><BarraProgreso progreso={f.plan.progreso} /></div>}
         </div>
         <button onClick={alAbrirPlanes} className="rounded-full bg-lavanda border border-tinta px-4 py-1.5 text-sm font-medium">Planes del alumno</button>
       </div>

@@ -3,6 +3,8 @@ import RutaProtegida from './components/RutaProtegida.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import Atleta from './pages/Atleta.jsx';
 import Entrenador from './pages/Entrenador.jsx';
+import Olvide from './pages/Olvide.jsx';
+import Restablecer from './pages/Restablecer.jsx';
 import Login from './pages/Login.jsx';
 import Registro from './pages/Registro.jsx';
 import SolicitudPendiente from './pages/SolicitudPendiente.jsx';
@@ -20,6 +22,8 @@ export default function App() {
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/registro" element={<Registro />} />
+        <Route path="/olvide" element={<Olvide />} />
+        <Route path="/restablecer" element={<Restablecer />} />
         <Route path="/unirme" element={<RutaProtegida><Unirme /></RutaProtegida>} />
         <Route path="/solicitud-pendiente" element={<RutaProtegida><SolicitudPendiente /></RutaProtegida>} />
         <Route path="/suspendida" element={<RutaProtegida permiteSuspendida><Suspendida /></RutaProtegida>} />

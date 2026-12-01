@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import AuthLayout, { estiloBoton, estiloInput } from '../components/AuthLayout.jsx';
+import NuevaContrasena from '../components/NuevaContrasena.jsx';
 import { destinoPara, useAuth } from '../context/AuthContext.jsx';
+import { contrasenaValida } from '../utils/password.js';
 
 export default function Registro() {
   const { usuario, registrar } = useAuth();
   const navigate = useNavigate();
   const [rol, setRol] = useState('atleta');
   const [tieneCodigo, setTieneCodigo] = useState(false);
-  const [f, setF] = useState({ nombre: '', email: '', password: '', codigoDueno: '' });
+  const [f, setF] = useState({ nombre: '', email: '', password: '', confirmar: '', codigoDueno: '' });
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
@@ -19,9 +21,10 @@ export default function Registro() {
   async function enviar(e) {
     e.preventDefault();
     setError('');
+    if (!contrasenaValida(f.password, f.confirmar)) { setError('Revisá los requisitos de la contraseña y que las dos sean iguales.'); return; }
     setEnviando(true);
     try {
-      const datos = { nombre: f.nombre, email: f.email, password: f.password, rol };
+      const datos = { nombre: f.nombre, email: f.email, password: f.password, confirmarPassword: f.confirmar, rol };
       if (rol === 'entrenador' && tieneCodigo) datos.codigoDueno = f.codigoDueno;
       const u = await registrar(datos);
       navigate(destinoPara(u), { replace: true });
@@ -45,7 +48,7 @@ export default function Registro() {
         <div className="flex gap-2">{botonRol('atleta', 'Soy alumno')}{botonRol('entrenador', 'Soy profesor')}</div>
         <input className={estiloInput} placeholder="Nombre completo" value={f.nombre} onChange={cambiar('nombre')} required />
         <input className={estiloInput} type="email" placeholder="Email" value={f.email} onChange={cambiar('email')} required />
-        <input className={estiloInput} type="password" placeholder="Contraseña" value={f.password} onChange={cambiar('password')} required />
+        <NuevaContrasena password={f.password} confirmar={f.confirmar} alCambiar={({ password, confirmar }) => setF({ ...f, password, confirmar })} />
         {rol === 'entrenador' && (
           <label className="flex items-center gap-2 text-sm text-gris">
             <input type="checkbox" checked={tieneCodigo} onChange={(e) => setTieneCodigo(e.target.checked)} />
@@ -56,7 +59,7 @@ export default function Registro() {
           <input className={estiloInput} placeholder="Código de dueño (XXXX-XXXX)" value={f.codigoDueno} onChange={cambiar('codigoDueno')} required />
         )}
         {error && <p className="text-naranja text-sm">{error}</p>}
-        <button className={estiloBoton} disabled={enviando}>{enviando ? 'Creando…' : 'Crear cuenta'}</button>
+        <button className={estiloBoton} disabled={enviando || !contrasenaValida(f.password, f.confirmar)}>{enviando ? 'Creando…' : 'Crear cuenta'}</button>
       </form>
     </AuthLayout>
   );

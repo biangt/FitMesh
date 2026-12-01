@@ -3,6 +3,7 @@ const httpError = require('../utils/httpError');
 const seg = require('../models/seguimiento.model');
 const plantillas = require('../models/plantillas.model');
 const membresias = require('../models/membresias.model');
+const { progresoDe } = require('../utils/progreso');
 const { hoy, semanaDelPlan, esFecha, edadDe } = require('../utils/fechas');
 
 // El alumno tiene que tener membresía ACTIVA (se lee de la base, no del token)
@@ -40,6 +41,7 @@ function miPlan(usuarioId) {
       situacion: enCurso ? 'en_curso' : 'programado', fechaInicio: plan.fecha_inicio, fechaFin: plan.fecha_fin,
       semanaActual: enCurso ? semanaDelPlan(plan.fecha_inicio, h) : 1,
       profesor: seg.nombreProfesor(id), semanas,
+      progreso: progresoDe(seg.progresoDePlan(plan.id)),
     },
   };
 }

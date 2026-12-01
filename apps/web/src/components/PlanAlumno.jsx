@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
+import BarraProgreso from './BarraProgreso.jsx';
 import PlantillaEditor from './PlantillaEditor.jsx';
 
 const SECCIONES = [
@@ -64,9 +65,10 @@ export default function PlanAlumno({ alumno, alVolver }) {
             <h3 className="text-sm font-medium text-gris">{titulo}</h3>
             {items.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2 rounded-2xl border border-lavanda bg-lav-clara p-3">
-                <div className="text-sm">
-                  <b>{p.nombre}</b><br />
-                  <span className="text-gris">{p.fechaInicio ? `${fmt(p.fechaInicio)} al ${fmt(p.fechaFin)}` : 'Sin fecha de inicio'}</span>
+                <div className="text-sm min-w-0 flex-1 space-y-1">
+                  <div><b>{p.nombre}</b><br />
+                  <span className="text-gris">{p.fechaInicio ? `${fmt(p.fechaInicio)} al ${fmt(p.fechaFin)}` : 'Sin fecha de inicio'}</span></div>
+                  <BarraProgreso progreso={p.progreso} />
                 </div>
                 <button onClick={() => setAbierto(p.id)} className="rounded-full px-3 py-1 text-xs font-medium border border-tinta bg-verde">
                   {clave === 'terminado' ? 'Ver' : 'Abrir'}

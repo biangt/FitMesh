@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Definido en `apps/api/db/migrations/` (SQLite): `001_init.sql` es el esquema base y `002_ajustes_pantallas.sql` agrega `planes.indicaciones`, `agrupaciones.localidad` y `agrupaciones.dueno_email`.
+Definido en `apps/api/db/migrations/001_esquema_inicial.sql` (SQLite): es el esquema definitivo, resumen de las 9 migraciones del desarrollo (ver `docs/migraciones.md`).
 
 | Grupo | Tablas |
 |---|---|
@@ -18,7 +18,7 @@ Definido en `apps/api/db/migrations/` (SQLite): `001_init.sql` es el esquema bas
 - Un plan es plantilla (`es_plantilla = 1`, sin alumno) o copia asignada (`es_plantilla = 0`, con alumno). Al asignar una plantilla se copian sus sesiones y ejercicios.
 - Una sesión sin fila en `sesiones_realizadas` se considera pendiente.
 - Límite efectivo de alumnos = `planes_suscripcion.max_alumnos` + suma de `cupos_extra` vigentes.
-- Las reglas que no se pueden expresar solo con SQL están listadas al final de `001_init.sql` y se validan en los services.
+- Las reglas que no se pueden expresar solo con SQL están listadas al final de `001_esquema_inicial.sql` y se validan en los services.
 
 ## Planes de running (migración 003)
 

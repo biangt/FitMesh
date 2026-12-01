@@ -1,17 +1,16 @@
 // Datos de prueba. Contraseña de TODOS los usuarios de prueba: "test1234"
 // Se corre sobre una base recién migrada (si lo corrés dos veces, falla por emails repetidos).
+// SOLO para desarrollo: en producción no se corre el seed.
 const bcrypt = require('bcryptjs');
 const db = require('../../src/config/db');
 
 const hash = bcrypt.hashSync('test1234', 10);
 
 db.transaction(() => {
-  // --- Planes de suscripción (precios en USD por mes) ---
-  // Precios en USD por mes (ver migración 006): plan y tarifa de cada cupo extra.
-  const planes = db.prepare('INSERT INTO planes_suscripcion (nombre, max_alumnos, precio, precio_cupo_extra) VALUES (?, ?, ?, ?)');
-  planes.run('Básico', 30, 20, 1.0);
-  const medio = planes.run('Medio', 80, 45, 0.75).lastInsertRowid;
-  planes.run('Grande', 150, 75, 0.6);
+  // --- Planes de suscripción: ya los crea la migración (son datos de referencia, también para producción) ---
+  const planDe = db.prepare('SELECT id FROM planes_suscripcion WHERE max_alumnos = ?');
+  const basico = planDe.get(30).id;
+  const medio = planDe.get(80).id;
 
   // --- Usuarios ---
   const usuario = db.prepare(
@@ -49,8 +48,8 @@ db.transaction(() => {
   // --- Agrupación creada por el superadmin, todavía sin dueño (código de dueño de un solo uso) ---
   db.prepare(
     `INSERT INTO agrupaciones (nombre, codigo_invitacion, codigo_dueno, dueno_email, plan_id)
-     VALUES ('Club Sin Dueño', 'CLUB-SIN-DUENO', 'DUEN-DEM2', 'dueno@fitmesh.test', 1)`
-  ).run();
+     VALUES ('Club Sin Dueño', 'CLUB-SIN-DUENO', 'DUEN-DEM2', 'dueno@fitmesh.test', ?)`
+  ).run(basico);
 })();
 
 console.log('Seed cargado.');

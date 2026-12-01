@@ -1,6 +1,9 @@
 // Capa "service": planes individuales de cada alumno (copias de una plantilla).
 // Solo el profesor asignado al alumno puede armarle, ajustarle y activarle el plan.
 const httpError = require('../utils/httpError');
+const notificar = require('./notificaciones.service');
+const seguimiento = require('../models/seguimiento.model');
+const { progresoDe } = require('../utils/progreso');
 const plantillas = require('../models/plantillas.model');
 const alumnos = require('../models/alumnos.model');
 const plantillasService = require('./plantillas.service');
@@ -55,6 +58,7 @@ function delAlumno(usuarioId, alumnoId) {
     alumno: { id: alumno.id, nombre: alumno.nombre },
     planes: planes.map((p) => ({
       id: p.id, nombre: p.nombre, situacion: situacionDe(p), fechaInicio: p.fecha_inicio, fechaFin: p.fecha_fin,
+      progreso: ['en_curso', 'terminado', 'finalizado'].includes(situacionDe(p)) ? progresoDe(seguimiento.progresoDePlan(p.id)) : null,
     })),
     sugerenciaInicio: ultimoFin ? sumarDias(ultimoFin, 1) : h,
   };
@@ -92,19 +96,23 @@ function activar(usuarioId, planId, fechaInicio) {
   const { dias } = plantillas.leerContenido(plan.id);
   if (!dias.some((d) => !d.es_descanso)) throw httpError(400, 'El plan necesita al menos un día de entrenamiento');
   plantillas.activar(plan.id, fechaInicio, fechaFin);
+  notificar.planAsignado(alumno.id, plan.nombre, formatear(fechaInicio), fechaInicio > hoy());
 }
 
 function finalizar(usuarioId, planId) {
-  const { plan } = planMio(usuarioId, planId);
+  const { plan, alumno } = planMio(usuarioId, planId);
   if (situacionDe(plan) !== 'en_curso') throw httpError(409, 'Solo se puede finalizar un plan que está en curso');
   plantillas.finalizar(plan.id, hoy());
+  notificar.planTerminado(alumno.id, plan.nombre, 'finalizado');
 }
 
 // Descartar un borrador o cancelar un plan activo (queda guardado como 'cancelado')
 function cancelar(usuarioId, planId) {
-  const { plan } = planMio(usuarioId, planId);
-  if (!['borrador', 'programado', 'en_curso'].includes(situacionDe(plan))) throw httpError(409, 'Ese plan ya terminó');
+  const { plan, alumno } = planMio(usuarioId, planId);
+  const antes = situacionDe(plan);
+  if (!['borrador', 'programado', 'en_curso'].includes(antes)) throw httpError(409, 'Ese plan ya terminó');
   plantillas.cambiarEstado(plan.id, 'cancelado');
+  if (antes !== 'borrador') notificar.planTerminado(alumno.id, plan.nombre, 'cancelado');
 }
 
 module.exports = { situacionDe, delAlumno, crearParaAlumno, obtener, guardar, activar, finalizar, cancelar };

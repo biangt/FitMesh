@@ -6,12 +6,16 @@ const { jwtSecret, jwtExpiresIn } = require('../config/env');
 const usuarios = require('../models/usuarios.model');
 const agrupaciones = require('../models/agrupaciones.model');
 const { normalizarCodigo } = require('../utils/codigos');
+const crypto = require('crypto');
 const httpError = require('../utils/httpError');
+const { errorDePassword } = require('../utils/password');
+const reset = require('../models/reset.model');
+const notificar = require('./notificaciones.service');
 
 // El superadmin no se registra solo: se crea con el seed.
 const ROLES_REGISTRABLES = ['entrenador', 'atleta'];
 
-function registrar({ nombre, email, password, rol, codigoDueno }) {
+function registrar({ nombre, email, password, confirmarPassword, rol, codigoDueno }) {
   nombre = (nombre || '').trim();
   email = (email || '').trim().toLowerCase();
 
@@ -21,9 +25,9 @@ function registrar({ nombre, email, password, rol, codigoDueno }) {
   if (!email.includes('@')) {
     throw httpError(400, 'El email no es válido');
   }
-  if (password.length < 8) {
-    throw httpError(400, 'La contraseña debe tener al menos 8 caracteres');
-  }
+  const errorPassword = errorDePassword(password);
+  if (errorPassword) throw httpError(400, errorPassword);
+  if (password !== confirmarPassword) throw httpError(400, 'Las contraseñas no coinciden');
   if (!ROLES_REGISTRABLES.includes(rol)) {
     throw httpError(400, 'El rol debe ser "entrenador" o "atleta"');
   }
@@ -47,11 +51,14 @@ function registrar({ nombre, email, password, rol, codigoDueno }) {
     }
     const dueno = usuarios.crearComoDueno({ nombre, email, passwordHash, agrupacionId: agrupacion.id });
     if (!dueno) throw httpError(409, 'Ese código de dueño ya fue utilizado');
+    notificar.cuentaCreada(dueno, { agrupacionNombre: agrupacion.nombre });
     return dueno;
   }
 
   // Registro común: el usuario se crea SIN agrupación. Pedir ingreso es un paso aparte.
-  return usuarios.crear({ nombre, email, passwordHash, rol });
+  const nuevo = usuarios.crear({ nombre, email, passwordHash, rol });
+  notificar.cuentaCreada(nuevo);
+  return nuevo;
 }
 
 function login({ email, password }) {
@@ -88,4 +95,31 @@ function login({ email, password }) {
   return { token, usuario: perfil };
 }
 
-module.exports = { registrar, login };
+// --- Recuperar contraseña -------------------------------------------------------------------
+const hashDeToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+
+// Siempre responde igual, exista o no el email: así nadie puede averiguar qué emails tienen cuenta.
+function pedirRecuperacion({ email }) {
+  email = (email || '').trim().toLowerCase();
+  if (!email.includes('@')) throw httpError(400, 'Ingresá un email válido');
+  const usuario = usuarios.buscarPorEmail(email);
+  if (!usuario || usuario.activo === 0) return;
+  if (reset.pidioHace(usuario.id, 60)) return; // un pedido por minuto como máximo
+  const token = crypto.randomBytes(32).toString('hex');
+  reset.crear(usuario.id, hashDeToken(token));
+  notificar.recuperarContrasena(usuario, token);
+}
+
+function restablecer({ token, password, confirmarPassword }) {
+  const errorPassword = errorDePassword(password);
+  if (errorPassword) throw httpError(400, errorPassword);
+  if (password !== confirmarPassword) throw httpError(400, 'Las contraseñas no coinciden');
+  const pedido = token ? reset.buscarVigente(hashDeToken(token)) : null;
+  if (!pedido) throw httpError(400, 'El link no es válido o ya venció. Pedí uno nuevo.');
+  if (!reset.usar(pedido.id, pedido.usuario_id, bcrypt.hashSync(password, 10))) {
+    throw httpError(400, 'El link no es válido o ya venció. Pedí uno nuevo.');
+  }
+  notificar.contrasenaCambiada(usuarios.buscarPorId(pedido.usuario_id));
+}
+
+module.exports = { registrar, login, pedirRecuperacion, restablecer };

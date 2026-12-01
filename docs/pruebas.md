@@ -45,6 +45,32 @@ El código de dueño se gasta al usarlo. Para volver a probarlo, reiniciá la ba
 17. **PWA (app instalable):** ver `docs/pwa.md`. Resumen: `npm run build -w apps/web` y `npm run preview -w apps/web` (con la API corriendo), abrir `http://localhost:4173`, entrar como `atleta@`, recargar y en F12 → Application revisar *Manifest* y *Service Workers*. Probar "Offline" y recargar: abre con el último plan y muestra el aviso naranja. Al cerrar sesión se borran los datos guardados.
 9. **Perfil en modo lectura:** como `atleta@`, después de guardar "Mi perfil" se ve fijo con el botón "Editar mis datos" (y "Cancelar" descarta los cambios).
 
+### Recorrido 18 · Mails
+1. En `apps/api/.env` no pongas nada (modo `consola`). Corré `npm run migrate` y reiniciá la API.
+2. Entrá como `entrenador@fitmesh.test`, tomá un alumno sin asignar, marcá su cuota como vencida y asignale un plan: en la consola de la API aparecen líneas `[mail simulado] ...`.
+3. Entrá como `admin@fitmesh.test`, pestaña **Mails**: ves cada aviso con buscador; tocá uno para leer el texto.
+4. Probá suspender/reactivar una agrupación y registrar un alumno nuevo con `RUNNERS-DEMO` (aprobarlo o rechazarlo genera mails).
+
+### Recorrido 19 · Cuenta creada y avisos automáticos
+1. Corré `npm run migrate` (aplica la 008) y reiniciá la API.
+2. Registrá una cuenta nueva: en la consola de la API aparece `[mail simulado] cuenta_creada` y en Mails (superadmin) ves el texto.
+3. Entrá como superadmin → Mails → **Revisar avisos ahora**. Si hay agrupaciones por vencer, en gracia, planes que terminan en 7 días o cupos llenos, se generan los avisos. Apretarlo de nuevo no repite los mismos.
+4. Para probar un vencimiento: en Agrupaciones, renová una con fecha de dentro de 5 días y volvé a revisar avisos.
+
+### Recorrido 20 · Contraseñas y recuperación
+1. Corré `npm run migrate` (aplica la 009) y reiniciá la API.
+2. En **Crear cuenta** escribí una contraseña débil (`abc`): ves la lista de requisitos y el botón queda deshabilitado. Con `Test1234!` repetida igual, se habilita. Si las dos no coinciden, aparece el aviso.
+3. En **Iniciar sesión** tocá "¿Olvidaste tu contraseña?", escribí un email con cuenta y revisá tu correo (y el spam).
+4. Abrí el link, elegí una contraseña nueva (dos veces) y entrá con ella. Te llega otro mail avisando el cambio. Usar el mismo link de nuevo da error.
+5. Cortá internet (o poné la pestaña en modo sin conexión en F12 → Network): aparece la franja naranja "Sin conexión".
+Nota: los usuarios demo (`test1234`) siguen entrando, pero las cuentas nuevas deben cumplir las reglas.
+
+### Recorrido 21 · Progreso del plan
+1. Como `entrenador@fitmesh.test`, asignale un plan en curso a un alumno (fecha de inicio de hoy o anterior).
+2. Como el alumno, marcá una sesión como "hecha": en **Mi plan** aparece "25% completado" (o lo que corresponda) con una barra y "1 de 4 sesiones".
+3. Como profesor: el porcentaje se ve en **Mis alumnos** (barra chica), en la **Ficha** y en **Planes del alumno** (también en los planes terminados).
+4. El progreso es un dato aparte del estado: el plan sigue "en curso". Los días de descanso no cuentan y las sesiones "omitidas" no suman, pero se informan.
+
 ## Puertos
 
 | Qué | Dirección |
@@ -60,7 +86,7 @@ El front reenvía todo lo que empieza con `/api` a la API (proxy de Vite).
 npm install          # instala todo (la primera vez, o cuando cambia un package.json)
 npm run api          # levanta la API (se reinicia sola al guardar). Si se agregan rutas, a veces conviene Ctrl+C y volver a correr
 npm run web          # levanta el front
-npm run migrate      # aplica las migraciones de la base (carpeta apps/api/db/migrations)
+npm run migrate      # aplica las migraciones de la base (carpeta apps/api/db/migrations; una base vieja se actualiza sola, sin perder datos)
 npm run seed         # carga los datos demo (solo sobre una base VACÍA)
 ```
 
@@ -148,7 +174,7 @@ Las rutas de profes y alumnos (`/alumnos`, `/plantillas`, `/planes`, `/ejercicio
 
 ## Después de actualizar el código
 
-Cuando se agrega una migración nueva (por ejemplo `003_planes_running.sql`), correr `npm run migrate` con la API detenida (la última migración es `006_precios_usd.sql`). Si ves `no such column: altura_cm` (o `alimentacion`), es que falta correr `npm run migrate`. No hace falta reiniciar la base: las migraciones se aplican solas en orden.
+Cuando se agrega una migración nueva (por ejemplo `003_planes_running.sql`), correr `npm run migrate` con la API detenida (ver `docs/migraciones.md`: desde ahora hay un esquema definitivo y las migraciones viejas están en `db/migraciones_historial`). Si ves `no such column: altura_cm` (o `alimentacion`), es que falta correr `npm run migrate`. No hace falta reiniciar la base: las migraciones se aplican solas en orden.
 
 ## Errores frecuentes
 

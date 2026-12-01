@@ -5,5 +5,7 @@ node_modules/
 # Base de datos local (SQLite)
 apps/api/db/*.sqlite
 apps/api/db/*.sqlite-journal
+apps/api/db/*.sqlite-shm
+apps/api/db/*.sqlite-wal
 dist/
 build/

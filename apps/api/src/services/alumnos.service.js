@@ -1,4 +1,5 @@
 // Capa "service": reglas de negocio sobre los alumnos.
+const notificar = require('./notificaciones.service');
 const httpError = require('../utils/httpError');
 const alumnos = require('../models/alumnos.model');
 const membresias = require('../models/membresias.model');
@@ -6,6 +7,7 @@ const seguimiento = require('../models/seguimiento.model');
 const plantillas = require('../models/plantillas.model');
 const { situacionDe } = require('./planes.service');
 const { hoy, semanaDelPlan, edadDe } = require('../utils/fechas');
+const { progresoDe } = require('../utils/progreso');
 
 // El profesor tiene que tener membresía ACTIVA (se lee de la base, no del token)
 function agrupacionDe(usuarioId) {
@@ -37,7 +39,7 @@ function resumenPlan(alumnoId) {
   const p = planes.find((x) => situacionDe(x) === 'en_curso') || planes.filter((x) => situacionDe(x) === 'programado').pop();
   if (!p) return null;
   const enCurso = situacionDe(p) === 'en_curso';
-  return { nombre: p.nombre, situacion: enCurso ? 'en_curso' : 'programado', semana: enCurso ? semanaDelPlan(p.fecha_inicio, h) : null, fechaInicio: p.fecha_inicio };
+  return { nombre: p.nombre, situacion: enCurso ? 'en_curso' : 'programado', semana: enCurso ? semanaDelPlan(p.fecha_inicio, h) : null, fechaInicio: p.fecha_inicio, progreso: enCurso ? progresoDe(seguimiento.progresoDePlan(p.id)) : null };
 }
 
 function asignarme(usuarioId, alumnoId) {
@@ -45,6 +47,7 @@ function asignarme(usuarioId, alumnoId) {
   if (!a) throw httpError(404, 'Alumno no encontrado');
   if (a.entrenador_id) throw httpError(409, 'Ese alumno ya tiene un profesor asignado');
   alumnos.cambiarEntrenador(alumnoId, usuarioId);
+  notificar.alumnoAsignado(a.id, usuarioId);
 }
 
 // El profesor deja al alumno: vuelve al panel general
@@ -52,6 +55,7 @@ function soltar(usuarioId, alumnoId) {
   const a = alumnos.buscar(alumnoId, agrupacionDe(usuarioId));
   if (!a || a.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
   alumnos.cambiarEntrenador(alumnoId, null);
+  notificar.alumnoDesvinculado(a.id, usuarioId);
 }
 
 // La cuota la marca a mano el profesor asignado
@@ -59,6 +63,7 @@ function marcarCuota(usuarioId, alumnoId, estado) {
   if (!['al_dia', 'vencida'].includes(estado)) throw httpError(400, 'Estado de cuota inválido');
   const a = alumnos.buscar(alumnoId, agrupacionDe(usuarioId));
   if (!a || a.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
+  if (estado === 'vencida' && a.cuota_estado !== 'vencida') notificar.cuotaVencida(a.id);
   alumnos.marcarCuota(alumnoId, estado);
 }
 

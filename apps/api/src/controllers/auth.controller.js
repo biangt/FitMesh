@@ -31,4 +31,22 @@ function yo(req, res, next) {
   }
 }
 
-module.exports = { registrar, login, yo };
+function olvide(req, res, next) {
+  try {
+    authService.pedirRecuperacion(req.body || {});
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+}
+
+function restablecer(req, res, next) {
+  try {
+    authService.restablecer(req.body || {});
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { registrar, login, yo, olvide, restablecer };

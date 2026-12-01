@@ -15,6 +15,7 @@ router.use('/ejercicios', require('./ejercicios.routes'));
 router.use('/plantillas', require('./plantillas.routes'));
 router.use('/planes', require('./planes.routes'));
 router.use('/mi', require('./seguimiento.routes'));
+router.use('/mails', require('./mails.routes'));
 // router.use('/usuarios', require('./usuarios.routes'));
 // router.use('/plantillas', require('./plantillas.routes'));
 // router.use('/planes-alumno', require('./planesAlumno.routes'));

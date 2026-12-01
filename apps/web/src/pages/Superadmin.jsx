@@ -3,6 +3,7 @@ import AgrupacionCard from '../components/AgrupacionCard.jsx';
 import Buscador, { SinResultados } from '../components/Buscador.jsx';
 import Kpi from '../components/Kpi.jsx';
 import NuevaAgrupacion from '../components/NuevaAgrupacion.jsx';
+import RegistroMails from '../components/RegistroMails.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
@@ -19,6 +20,7 @@ export default function Superadmin() {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [estado, setEstado] = useState('todas');
+  const [vista, setVista] = useState('agrupaciones');
 
   const cargar = useCallback(async () => {
     setError('');
@@ -58,6 +60,18 @@ export default function Superadmin() {
           <button onClick={logout} className="rounded-full border border-crema px-4 py-1.5 text-sm">Salir</button>
         </header>
 
+        <nav className="flex gap-2" aria-label="Secciones">
+          {[['agrupaciones', 'Agrupaciones'], ['mails', 'Mails']].map(([id, nombre]) => (
+            <button key={id} onClick={() => setVista(id)} aria-current={vista === id ? 'page' : undefined}
+              className={`rounded-full border border-tinta px-4 py-1.5 text-sm font-medium ${vista === id ? 'bg-violeta text-crema' : 'bg-white'}`}>{nombre}</button>
+          ))}
+        </nav>
+
+        {vista === 'mails' && (
+          <main className="rounded-[22px] border border-tinta bg-white p-5 text-left"><RegistroMails /></main>
+        )}
+
+        {vista === 'agrupaciones' && (
         <main className="rounded-[22px] border border-tinta bg-white p-5 space-y-4 text-left">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-violeta">Agrupaciones</h2>
@@ -109,6 +123,7 @@ export default function Superadmin() {
           {lista && lista.length === 0 && <p className="text-gris text-sm">Todavía no hay agrupaciones.</p>}
           {visibles.map((a) => <AgrupacionCard key={a.id} a={a} planes={planes} alCambiar={cargar} />)}
         </main>
+        )}
       </div>
     </div>
   );

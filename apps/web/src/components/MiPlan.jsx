@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
+import BarraProgreso from './BarraProgreso.jsx';
 import { fechaCorta, medidaDeBloque } from '../utils/formato.js';
 
 const ESTADOS = {
@@ -72,6 +73,7 @@ export default function MiPlan() {
             ? `Empieza el ${fechaCorta(plan.fechaInicio)}`
             : `${plan.profesor ? `Profe ${plan.profesor} · ` : ''}Semana ${plan.semanaActual} de 4`}
         </p>
+        {plan.situacion === 'en_curso' && <div className="mt-2"><BarraProgreso progreso={plan.progreso} /></div>}
       </div>
       <div className="flex gap-1 p-1 rounded-full bg-lav-suave">
         {[1, 2, 3, 4].map((n) => (

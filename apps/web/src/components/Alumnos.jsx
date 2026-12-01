@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
+import BarraProgreso from './BarraProgreso.jsx';
 import Buscador, { SinResultados } from './Buscador.jsx';
 import FichaAlumno from './FichaAlumno.jsx';
 import PlanAlumno from './PlanAlumno.jsx';
@@ -60,7 +61,8 @@ export default function Alumnos({ vista }) {
           <div className="text-sm">
             <b>{a.nombre}</b><br /><span className="text-gris">{a.email}</span>
             {vista === 'mios' && (
-              <><br /><span className="text-xs text-violeta">{a.plan ? (a.plan.situacion === 'en_curso' ? `${a.plan.nombre} · Semana ${a.plan.semana}/4` : `${a.plan.nombre} · programado`) : 'Sin plan'}</span></>
+              <><br /><span className="text-xs text-violeta">{a.plan ? (a.plan.situacion === 'en_curso' ? `${a.plan.nombre} · Semana ${a.plan.semana}/4` : `${a.plan.nombre} · programado`) : 'Sin plan'}</span>
+              {a.plan?.progreso && <><br /><BarraProgreso progreso={a.plan.progreso} compacto /></>}</>
             )}
           </div>
           <div className="flex items-center gap-2">
