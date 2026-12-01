@@ -1,48 +1,29 @@
-// Ejecuta en orden los .sql de db/migrations que todavía no se aplicaron.
-//
-// Base de datos creada ANTES del esquema definitivo (migraciones 001_init ... 009 de la carpeta
-// db/migraciones_historial): se completa con las migraciones antiguas que le falten y se anota el
-// esquema definitivo como ya aplicado, sin tocar los datos.
+// Aplica las migraciones pendientes (db/migrations/*.sql, en orden) a la base PostgreSQL de DATABASE_URL.
+// Cada migración corre en una transacción y se anota en la tabla _migraciones: correrlo dos veces no rompe nada.
 const fs = require('fs');
 const path = require('path');
 const db = require('../src/config/db');
 
-const BASE = '001_esquema_inicial.sql';
-const dir = path.join(__dirname, 'migrations');
-const dirHistorial = path.join(__dirname, 'migraciones_historial');
+(async () => {
+  await db.exec(`CREATE TABLE IF NOT EXISTS _migraciones (
+    nombre TEXT PRIMARY KEY,
+    aplicada_en TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+  )`);
+  const hechas = new Set((await db.prepare('SELECT nombre FROM _migraciones').all()).map((f) => f.nombre));
+  const carpeta = path.join(__dirname, 'migrations');
+  const archivos = fs.readdirSync(carpeta).filter((f) => f.endsWith('.sql')).sort();
 
-db.exec(`CREATE TABLE IF NOT EXISTS _migraciones (
-  nombre TEXT PRIMARY KEY,
-  aplicada_en TEXT NOT NULL DEFAULT (datetime('now'))
-)`);
-
-const aplicar = (carpeta, archivo) => {
-  const sql = fs.readFileSync(path.join(carpeta, archivo), 'utf8');
-  db.transaction(() => {
-    db.exec(sql);
-    db.prepare('INSERT INTO _migraciones (nombre) VALUES (?)').run(archivo);
-  })();
-  console.log('Migración aplicada:', archivo);
-};
-
-let hechas = new Set(db.prepare('SELECT nombre FROM _migraciones').all().map((r) => r.nombre));
-
-// ¿Es una base vieja (ya tiene tablas pero nunca vio el esquema definitivo)?
-const tieneTablas = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'usuarios'").get();
-if (tieneTablas && !hechas.has(BASE)) {
-  const antiguas = fs.existsSync(dirHistorial) ? fs.readdirSync(dirHistorial).filter((f) => f.endsWith('.sql')).sort() : [];
-  const faltan = antiguas.filter((f) => !hechas.has(f));
-  const ULTIMA_ANTIGUA = '009_recuperar_password.sql';
-  if (!hechas.has(ULTIMA_ANTIGUA) && !antiguas.includes(ULTIMA_ANTIGUA)) {
-    console.error('Esta base es antigua y falta la carpeta db/migraciones_historial para actualizarla. Reiniciá la base (ver docs/pruebas.md) o restaurá esa carpeta.');
-    process.exit(1);
+  let aplicadas = 0;
+  for (const archivo of archivos) {
+    if (hechas.has(archivo)) continue;
+    const sql = fs.readFileSync(path.join(carpeta, archivo), 'utf8');
+    await db.transaction(async () => {
+      await db.exec(sql);
+      await db.prepare('INSERT INTO _migraciones (nombre) VALUES (?)').run(archivo);
+    })();
+    console.log(`Migración aplicada: ${archivo}`);
+    aplicadas++;
   }
-  for (const f of faltan) aplicar(dirHistorial, f);
-  db.prepare('INSERT INTO _migraciones (nombre) VALUES (?)').run(BASE);
-  console.log('Base existente: se registró el esquema definitivo (', BASE, ') sin modificar datos.');
-  hechas = new Set(db.prepare('SELECT nombre FROM _migraciones').all().map((r) => r.nombre));
-}
-
-const pendientes = fs.readdirSync(dir).filter((f) => f.endsWith('.sql') && !hechas.has(f)).sort();
-for (const archivo of pendientes) aplicar(dir, archivo);
-if (!pendientes.length) console.log('No hay migraciones pendientes.');
+  if (!aplicadas) console.log('La base ya está al día.');
+  await db.cerrar();
+})().catch((e) => { console.error('Falló la migración:', e.message); process.exit(1); });

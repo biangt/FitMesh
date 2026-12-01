@@ -94,7 +94,8 @@ npm run seed         # carga los datos demo (solo sobre una base VACÍA)
 
 ```powershell
 # 1) Frená la API (Ctrl+C)
-Remove-Item apps\api\db\fitmesh.sqlite* -Force
+# Borrar y recrear la base (en psql): DROP DATABASE fitmesh; CREATE DATABASE fitmesh;
+# (en Neon: borrá las tablas desde su SQL Editor o creá otra rama/base)
 npm run migrate
 npm run seed
 ```
@@ -182,3 +183,17 @@ Cuando se agrega una migración nueva (por ejemplo `003_planes_running.sql`), co
 - **`'vite' is not recognized`**: falta `npm install`.
 - **Pantalla en blanco o 401 raro**: borrá la sesión guardada en el navegador (F12 → Application → Local Storage → `fitmesh_sesion`) o cerrá sesión.
 - **`UNIQUE constraint failed: usuarios.email` al hacer seed**: la base ya tenía datos; reiniciarla (ver arriba).
+
+## Recorrido 22 — Preparación para producción
+1. `NODE_ENV=production` sin `JWT_SECRET` → la API no arranca y explica cómo generar uno.
+2. Con `JWT_SECRET` válido y `apps/web/dist` compilado: `/login` devuelve la web, `/sw.js` sale con `no-cache`, `/api/inexistente` devuelve JSON 404.
+3. `npm run crear-superadmin -- "Nombre" mail@x.com`: con contraseña débil o distintas → rechaza; con una válida → crea el usuario, y el login funciona.
+4. `npm run backup` → crea `db/backups/fitmesh-<fecha>.sql`; tras más de 14 borra los más viejos.
+
+## Recorrido 23 — Migración a PostgreSQL
+Requisito: `DATABASE_URL` en `apps/api/.env` (ver `docs/postgres.md`) y `npm install` hecho (instala `pg`).
+1. `npm run migrate` → "Migración aplicada: 001_esquema_inicial.sql". Si lo repetís: no aplica nada nuevo.
+2. `npm run seed` → "Seed cargado." (en una base vacía). Los usuarios demo siguen con clave `test1234`.
+3. `npm run api` y repetir los recorridos 1 a 22: todo debe comportarse igual que con SQLite (login, agrupaciones, solicitudes, ejercicios, plantillas, planes, seguimiento, mails, avisos).
+4. Registrarse con un mail ya usado → "Ya existe un usuario con ese email" (409), no un error 500.
+5. `npm test` → 1 prueba pasa. `npm run backup` → crea un `.sql` (necesita `pg_dump`; si no está instalado, avisa).

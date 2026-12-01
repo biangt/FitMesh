@@ -5,8 +5,8 @@ const membresias = require('../models/membresias.model');
 
 const UNIDADES = ['min', 'km', 'm'];
 
-function contexto(usuarioId) {
-  const m = membresias.buscarVigentePorUsuario(usuarioId);
+async function contexto(usuarioId) {
+  const m = await membresias.buscarVigentePorUsuario(usuarioId);
   if (!m || m.estado !== 'activa') throw httpError(403, 'Primero tenés que ser parte de una agrupación');
   return m;
 }
@@ -16,24 +16,24 @@ function puedeEditar(plantilla, usuarioId, m) {
   return plantilla.creado_por === usuarioId || m.esDueno;
 }
 
-function listar(usuarioId) {
-  const m = contexto(usuarioId);
-  return plantillas.listar(m.agrupacionId).map((p) => ({
+async function listar(usuarioId) {
+  const m = await contexto(usuarioId);
+  return (await plantillas.listar(m.agrupacionId)).map((p) => ({
     id: p.id, nombre: p.nombre, creador: p.creador, usos: p.usos, semanas: 4,
     puedeEditar: puedeEditar(p, usuarioId, m),
   }));
 }
 
-function crear(usuarioId, nombre) {
-  const m = contexto(usuarioId);
+async function crear(usuarioId, nombre) {
+  const m = await contexto(usuarioId);
   nombre = (nombre || '').trim();
   if (!nombre) throw httpError(400, 'La plantilla necesita un nombre');
-  return plantillas.crear({ agrupacionId: m.agrupacionId, creadoPor: usuarioId, nombre });
+  return await plantillas.crear({ agrupacionId: m.agrupacionId, creadoPor: usuarioId, nombre });
 }
 
 // Arma la estructura completa del plan (4 semanas → días → bloques). La usan plantillas y planes de alumno.
-function armar(plan) {
-  const { dias, bloques } = plantillas.leerContenido(plan.id);
+async function armar(plan) {
+  const { dias, bloques } = await plantillas.leerContenido(plan.id);
   const semanas = [1, 2, 3, 4].map((n) => ({
     semana: n,
     dias: dias
@@ -49,11 +49,11 @@ function armar(plan) {
   return { id: plan.id, nombre: plan.nombre, indicaciones: plan.indicaciones || '', semanas };
 }
 
-function obtener(usuarioId, id) {
-  const m = contexto(usuarioId);
-  const plan = plantillas.buscar(id, m.agrupacionId);
+async function obtener(usuarioId, id) {
+  const m = await contexto(usuarioId);
+  const plan = await plantillas.buscar(id, m.agrupacionId);
   if (!plan) throw httpError(404, 'Plantilla no encontrada');
-  return { ...armar(plan), puedeEditar: puedeEditar(plan, usuarioId, m) };
+  return { ...await armar(plan), puedeEditar: puedeEditar(plan, usuarioId, m) };
 }
 
 const numeroONull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
@@ -94,32 +94,32 @@ function validarSemanas(semanas) {
 }
 
 // Valida y guarda el contenido de cualquier plan (plantilla o copia de alumno)
-function guardarContenido(plan, agrupacionId, { nombre, indicaciones, semanas }) {
+async function guardarContenido(plan, agrupacionId, { nombre, indicaciones, semanas }) {
   nombre = (nombre || '').trim();
   if (!nombre) throw httpError(400, 'La plantilla necesita un nombre');
 
   const dias = validarSemanas(semanas);
   const ids = [...new Set(dias.flatMap((d) => d.bloques.map((b) => b.ejercicioId)))];
-  if (plantillas.contarEjerciciosDe(agrupacionId, ids) !== ids.length) {
+  if ((await plantillas.contarEjerciciosDe(agrupacionId, ids)) !== ids.length) {
     throw httpError(400, 'Hay un ejercicio que no pertenece a tu agrupación');
   }
-  plantillas.reemplazarContenido(plan.id, { nombre, indicaciones: textoONull(indicaciones), dias });
+  await plantillas.reemplazarContenido(plan.id, { nombre, indicaciones: textoONull(indicaciones), dias });
 }
 
-function guardar(usuarioId, id, datos) {
-  const m = contexto(usuarioId);
-  const plan = plantillas.buscar(id, m.agrupacionId);
+async function guardar(usuarioId, id, datos) {
+  const m = await contexto(usuarioId);
+  const plan = await plantillas.buscar(id, m.agrupacionId);
   if (!plan) throw httpError(404, 'Plantilla no encontrada');
   if (!puedeEditar(plan, usuarioId, m)) throw httpError(403, 'Solo quien creó la plantilla (o el dueño) puede editarla');
-  guardarContenido(plan, m.agrupacionId, datos);
+  await guardarContenido(plan, m.agrupacionId, datos);
 }
 
-function eliminar(usuarioId, id) {
-  const m = contexto(usuarioId);
-  const plan = plantillas.buscar(id, m.agrupacionId);
+async function eliminar(usuarioId, id) {
+  const m = await contexto(usuarioId);
+  const plan = await plantillas.buscar(id, m.agrupacionId);
   if (!plan) throw httpError(404, 'Plantilla no encontrada');
   if (!puedeEditar(plan, usuarioId, m)) throw httpError(403, 'Solo quien creó la plantilla (o el dueño) puede eliminarla');
-  plantillas.eliminar(plan.id); // los planes ya asignados quedan, solo pierden el vínculo con la plantilla
+  await plantillas.eliminar(plan.id); // los planes ya asignados quedan, solo pierden el vínculo con la plantilla
 }
 
 module.exports = { listar, crear, obtener, guardar, eliminar, armar, guardarContenido, contexto };

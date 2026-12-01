@@ -17,10 +17,10 @@ function esFechaValida(texto) {
 }
 
 // Genera un código que no exista todavía en ninguna agrupación
-function codigoNuevo() {
+async function codigoNuevo() {
   for (let intento = 0; intento < 10; intento++) {
     const codigo = generarCodigo();
-    if (!agrupaciones.existeCodigo(codigo)) return codigo;
+    if (!await agrupaciones.existeCodigo(codigo)) return codigo;
   }
   throw httpError(500, 'No se pudo generar un código único, probá de nuevo');
 }
@@ -29,7 +29,7 @@ const { estadoEfectivo } = require('../utils/estadoAgrupacion');
 
 // El superadmin da de alta una agrupación para un cliente que todavía no se registró.
 // Devuelve los dos códigos: el de invitación (para alumnos y profes) y el de dueño (de un solo uso).
-function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superadminId) {
+async function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superadminId) {
   nombre = (nombre || '').trim();
   localidad = (localidad || '').trim() || null;
   duenoEmail = (duenoEmail || '').trim().toLowerCase();
@@ -45,27 +45,27 @@ function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superadminId)
     throw httpError(400, 'La fecha de vencimiento no puede ser anterior a hoy');
   }
 
-  const plan = planes.buscarPorId(planId);
+  const plan = await planes.buscarPorId(planId);
   if (!plan || !plan.activo) throw httpError(400, 'El plan elegido no existe o no está activo');
 
-  if (agrupaciones.existePorNombreYLocalidad(nombre, localidad)) {
+  if (await agrupaciones.existePorNombreYLocalidad(nombre, localidad)) {
     throw httpError(409, 'Ya existe una agrupación con ese nombre en esa localidad');
   }
 
-  const id = agrupaciones.crearConAlta(
+  const id = await agrupaciones.crearConAlta(
     {
       nombre,
       localidad,
       duenoEmail,
       planId: plan.id,
       venceEl,
-      codigoInvitacion: codigoNuevo(),
-      codigoDueno: codigoNuevo(),
+      codigoInvitacion: await codigoNuevo(),
+      codigoDueno: await codigoNuevo(),
     },
     superadminId
   );
 
-  const fila = agrupaciones.buscarPorId(id);
+  const fila = await agrupaciones.buscarPorId(id);
   const creada = {
     id: fila.id,
     nombre: fila.nombre,
@@ -77,14 +77,14 @@ function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superadminId)
     codigoInvitacion: fila.codigo_invitacion,
     codigoDueno: fila.codigo_dueno,
   };
-  notificar.agrupacionCreada(creada);
+  await notificar.agrupacionCreada(creada);
   return creada;
 }
 
 const redondear = (n) => Math.round(n * 100) / 100;
 
-function listar() {
-  return agrupaciones.listarParaSuperadmin().map((fila) => ({
+async function listar() {
+  return (await agrupaciones.listarParaSuperadmin()).map((fila) => ({
     id: fila.id,
     nombre: fila.nombre,
     localidad: fila.localidad,
@@ -107,53 +107,53 @@ function listar() {
   }));
 }
 
-function existente(id) {
-  const fila = agrupaciones.buscarPorId(Number(id));
+async function existente(id) {
+  const fila = await agrupaciones.buscarPorId(Number(id));
   if (!fila) throw httpError(404, 'La agrupación no existe');
   return fila;
 }
 
-const detalle = (id) => listar().find((a) => a.id === Number(id));
+const detalle = async (id) => (await listar()).find((a) => a.id === Number(id));
 
-function planesDisponibles() {
-  return planes.listarActivos().map((p) => ({ id: p.id, nombre: p.nombre, maxAlumnos: p.max_alumnos, precio: p.precio, precioCupoExtra: p.precio_cupo_extra }));
+async function planesDisponibles() {
+  return (await planes.listarActivos()).map((p) => ({ id: p.id, nombre: p.nombre, maxAlumnos: p.max_alumnos, precio: p.precio, precioCupoExtra: p.precio_cupo_extra }));
 }
 
 // Suspender es manual y se respeta siempre; reactivar vuelve a "activa" (el vencimiento sigue mandando).
-function suspender(id) {
-  existente(id);
-  agrupaciones.cambiarEstado(Number(id), 'suspendida');
-  notificar.estadoAgrupacion(Number(id), 'suspendida');
+async function suspender(id) {
+  await existente(id);
+  await agrupaciones.cambiarEstado(Number(id), 'suspendida');
+  await notificar.estadoAgrupacion(Number(id), 'suspendida');
   return detalle(id);
 }
 
-function reactivar(id) {
-  existente(id);
-  agrupaciones.cambiarEstado(Number(id), 'activa');
-  notificar.estadoAgrupacion(Number(id), 'reactivada');
+async function reactivar(id) {
+  await existente(id);
+  await agrupaciones.cambiarEstado(Number(id), 'activa');
+  await notificar.estadoAgrupacion(Number(id), 'reactivada');
   return detalle(id);
 }
 
-function renovar(id, { venceEl }) {
-  existente(id);
+async function renovar(id, { venceEl }) {
+  await existente(id);
   if (!esFechaValida(venceEl)) throw httpError(400, 'La fecha de vencimiento debe tener el formato AAAA-MM-DD');
   if (venceEl < hoyISO()) throw httpError(400, 'La nueva fecha no puede ser anterior a hoy');
-  agrupaciones.cambiarVencimiento(Number(id), venceEl);
-  notificar.estadoAgrupacion(Number(id), 'renovada');
+  await agrupaciones.cambiarVencimiento(Number(id), venceEl);
+  await notificar.estadoAgrupacion(Number(id), 'renovada');
   return detalle(id);
 }
 
-function cambiarPlan(id, { planId }, superadminId) {
-  const fila = existente(id);
-  const plan = planes.buscarPorId(Number(planId));
+async function cambiarPlan(id, { planId }, superadminId) {
+  const fila = await existente(id);
+  const plan = await planes.buscarPorId(Number(planId));
   if (!plan || !plan.activo) throw httpError(400, 'El plan elegido no existe o no está activo');
   if (plan.id === fila.plan_id) throw httpError(400, 'La agrupación ya tiene ese plan');
-  agrupaciones.cambiarPlan(fila.id, fila.plan_id, plan.id, superadminId);
+  await agrupaciones.cambiarPlan(fila.id, fila.plan_id, plan.id, superadminId);
   return detalle(id);
 }
 
-function agregarCupos(id, { cantidad, desde, hasta, monto, nota }, superadminId) {
-  existente(id);
+async function agregarCupos(id, { cantidad, desde, hasta, monto, nota }, superadminId) {
+  await existente(id);
   cantidad = Number(cantidad);
   desde = desde || hoyISO();
   if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 1000) throw httpError(400, 'La cantidad de cupos debe ser un entero entre 1 y 1000');
@@ -161,20 +161,20 @@ function agregarCupos(id, { cantidad, desde, hasta, monto, nota }, superadminId)
   if (hasta < desde) throw httpError(400, 'La fecha "hasta" no puede ser anterior a "desde"');
   const m = monto === '' || monto === null || monto === undefined ? null : Number(String(monto).replace(',', '.'));
   if (m !== null && !(m >= 0)) throw httpError(400, 'El monto no es válido');
-  agrupaciones.agregarCupoExtra(Number(id), { cantidad, desde, hasta, monto: m, nota: String(nota || '').trim().slice(0, 300) || null }, superadminId);
+  await agrupaciones.agregarCupoExtra(Number(id), { cantidad, desde, hasta, monto: m, nota: String(nota || '').trim().slice(0, 300) || null }, superadminId);
   return detalle(id);
 }
 
 // Todo lo que el superadmin necesita para revisar una agrupación (cupos y cambios de plan).
-function historial(id) {
-  const fila = existente(id);
-  const tarifa = planes.buscarPorId(fila.plan_id).precio_cupo_extra;
+async function historial(id) {
+  const fila = await existente(id);
+  const tarifa = (await planes.buscarPorId(fila.plan_id)).precio_cupo_extra;
   return {
-    cupos: agrupaciones.listarCuposExtra(Number(id)).map((c) => ({
+    cupos: (await agrupaciones.listarCuposExtra(Number(id))).map((c) => ({
       id: c.id, cantidad: c.cantidad, desde: c.vigente_desde, hasta: c.vigente_hasta,
       monto: c.monto_acordado, montoMensual: redondear(c.monto_acordado ?? c.cantidad * tarifa), nota: c.nota || '', vigente: hoyISO() >= c.vigente_desde && hoyISO() <= c.vigente_hasta,
     })),
-    cambiosDePlan: agrupaciones.historialPlanes(Number(id)).map((c) => ({ fecha: c.cambiado_en.slice(0, 10), anterior: c.anterior, nuevo: c.nuevo })),
+    cambiosDePlan: (await agrupaciones.historialPlanes(Number(id))).map((c) => ({ fecha: c.cambiado_en.slice(0, 10), anterior: c.anterior, nuevo: c.nuevo })),
   };
 }
 

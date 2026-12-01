@@ -21,25 +21,25 @@ function situacionDe(plan) {
 }
 
 // El alumno tiene que ser de MI agrupación y estar asignado a mí
-function alumnoMio(usuarioId, alumnoId) {
-  const m = plantillasService.contexto(usuarioId);
-  const alumno = alumnos.buscar(alumnoId, m.agrupacionId);
+async function alumnoMio(usuarioId, alumnoId) {
+  const m = await plantillasService.contexto(usuarioId);
+  const alumno = await alumnos.buscar(alumnoId, m.agrupacionId);
   if (!alumno || alumno.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
   return { m, alumno };
 }
 
 // El plan tiene que ser de un alumno mío
-function planMio(usuarioId, planId) {
-  const m = plantillasService.contexto(usuarioId);
-  const plan = plantillas.buscarPlan(planId, m.agrupacionId);
+async function planMio(usuarioId, planId) {
+  const m = await plantillasService.contexto(usuarioId);
+  const plan = await plantillas.buscarPlan(planId, m.agrupacionId);
   if (!plan) throw httpError(404, 'Plan no encontrado');
-  const { alumno } = alumnoMio(usuarioId, plan.alumno_id);
+  const { alumno } = await alumnoMio(usuarioId, plan.alumno_id);
   return { m, plan, alumno };
 }
 
-function formato(plan, alumno) {
+async function formato(plan, alumno) {
   return {
-    ...plantillasService.armar(plan),
+    ...await plantillasService.armar(plan),
     estado: plan.estado, fechaInicio: plan.fecha_inicio, fechaFin: plan.fecha_fin,
     plantillaOrigenId: plan.plantilla_origen_id,
     alumno: { id: alumno.id, nombre: alumno.nombre },
@@ -49,70 +49,70 @@ function formato(plan, alumno) {
 }
 
 // Lista de planes del alumno + la fecha que conviene proponer para el próximo (el día después de que termine el último)
-function delAlumno(usuarioId, alumnoId) {
-  const { alumno } = alumnoMio(usuarioId, alumnoId);
-  const planes = plantillas.listarPlanesDeAlumno(alumno.id);
+async function delAlumno(usuarioId, alumnoId) {
+  const { alumno } = await alumnoMio(usuarioId, alumnoId);
+  const planes = await plantillas.listarPlanesDeAlumno(alumno.id);
   const h = hoy();
   const ultimoFin = planes.filter((p) => p.estado === 'activo' && p.fecha_fin >= h).map((p) => p.fecha_fin).sort().pop();
   return {
     alumno: { id: alumno.id, nombre: alumno.nombre },
-    planes: planes.map((p) => ({
+    planes: await Promise.all(planes.map(async (p) => ({
       id: p.id, nombre: p.nombre, situacion: situacionDe(p), fechaInicio: p.fecha_inicio, fechaFin: p.fecha_fin,
-      progreso: ['en_curso', 'terminado', 'finalizado'].includes(situacionDe(p)) ? progresoDe(seguimiento.progresoDePlan(p.id)) : null,
-    })),
+      progreso: ['en_curso', 'terminado', 'finalizado'].includes(situacionDe(p)) ? progresoDe(await seguimiento.progresoDePlan(p.id)) : null,
+    }))),
     sugerenciaInicio: ultimoFin ? sumarDias(ultimoFin, 1) : h,
   };
 }
 
-function crearParaAlumno(usuarioId, alumnoId, plantillaId) {
-  const { m, alumno } = alumnoMio(usuarioId, alumnoId);
-  const plantilla = plantillas.buscar(Number(plantillaId), m.agrupacionId);
+async function crearParaAlumno(usuarioId, alumnoId, plantillaId) {
+  const { m, alumno } = await alumnoMio(usuarioId, alumnoId);
+  const plantilla = await plantillas.buscar(Number(plantillaId), m.agrupacionId);
   if (!plantilla) throw httpError(404, 'Plantilla no encontrada');
-  const id = plantillas.copiarParaAlumno(plantilla, alumno.id, usuarioId);
-  return obtener(usuarioId, id);
+  const id = await plantillas.copiarParaAlumno(plantilla, alumno.id, usuarioId);
+  return await obtener(usuarioId, id);
 }
 
-function obtener(usuarioId, planId) {
-  const { plan, alumno } = planMio(usuarioId, planId);
-  return formato(plan, alumno);
+async function obtener(usuarioId, planId) {
+  const { plan, alumno } = await planMio(usuarioId, planId);
+  return await formato(plan, alumno);
 }
 
-function guardar(usuarioId, planId, datos) {
-  const { m, plan } = planMio(usuarioId, planId);
+async function guardar(usuarioId, planId, datos) {
+  const { m, plan } = await planMio(usuarioId, planId);
   if (!['borrador', 'programado', 'en_curso'].includes(situacionDe(plan))) throw httpError(409, 'Ese plan ya no se puede modificar');
-  plantillasService.guardarContenido(plan, m.agrupacionId, datos);
+  await plantillasService.guardarContenido(plan, m.agrupacionId, datos);
 }
 
 // "Asignar plan": pasa de borrador a activo. El plan dura 4 semanas desde la fecha de inicio.
-function activar(usuarioId, planId, fechaInicio) {
-  const { plan, alumno } = planMio(usuarioId, planId);
+async function activar(usuarioId, planId, fechaInicio) {
+  const { plan, alumno } = await planMio(usuarioId, planId);
   if (plan.estado !== 'borrador') throw httpError(409, 'Ese plan ya fue asignado');
   if (!esFecha(fechaInicio)) throw httpError(400, 'La fecha de inicio debe tener el formato AAAA-MM-DD');
   const fechaFin = sumarDias(fechaInicio, 27);
-  const choque = plantillas.buscarSuperpuesto(alumno.id, fechaInicio, fechaFin, plan.id);
+  const choque = await plantillas.buscarSuperpuesto(alumno.id, fechaInicio, fechaFin, plan.id);
   if (choque) {
     throw httpError(409, `Se cruza con el plan "${choque.nombre}" del ${formatear(choque.fecha_inicio)} al ${formatear(choque.fecha_fin)}`);
   }
-  const { dias } = plantillas.leerContenido(plan.id);
+  const { dias } = await plantillas.leerContenido(plan.id);
   if (!dias.some((d) => !d.es_descanso)) throw httpError(400, 'El plan necesita al menos un día de entrenamiento');
-  plantillas.activar(plan.id, fechaInicio, fechaFin);
-  notificar.planAsignado(alumno.id, plan.nombre, formatear(fechaInicio), fechaInicio > hoy());
+  await plantillas.activar(plan.id, fechaInicio, fechaFin);
+  await notificar.planAsignado(alumno.id, plan.nombre, formatear(fechaInicio), fechaInicio > hoy());
 }
 
-function finalizar(usuarioId, planId) {
-  const { plan, alumno } = planMio(usuarioId, planId);
+async function finalizar(usuarioId, planId) {
+  const { plan, alumno } = await planMio(usuarioId, planId);
   if (situacionDe(plan) !== 'en_curso') throw httpError(409, 'Solo se puede finalizar un plan que está en curso');
-  plantillas.finalizar(plan.id, hoy());
-  notificar.planTerminado(alumno.id, plan.nombre, 'finalizado');
+  await plantillas.finalizar(plan.id, hoy());
+  await notificar.planTerminado(alumno.id, plan.nombre, 'finalizado');
 }
 
 // Descartar un borrador o cancelar un plan activo (queda guardado como 'cancelado')
-function cancelar(usuarioId, planId) {
-  const { plan, alumno } = planMio(usuarioId, planId);
+async function cancelar(usuarioId, planId) {
+  const { plan, alumno } = await planMio(usuarioId, planId);
   const antes = situacionDe(plan);
   if (!['borrador', 'programado', 'en_curso'].includes(antes)) throw httpError(409, 'Ese plan ya terminó');
-  plantillas.cambiarEstado(plan.id, 'cancelado');
-  if (antes !== 'borrador') notificar.planTerminado(alumno.id, plan.nombre, 'cancelado');
+  await plantillas.cambiarEstado(plan.id, 'cancelado');
+  if (antes !== 'borrador') await notificar.planTerminado(alumno.id, plan.nombre, 'cancelado');
 }
 
 module.exports = { situacionDe, delAlumno, crearParaAlumno, obtener, guardar, activar, finalizar, cancelar };

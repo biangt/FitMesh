@@ -8,6 +8,10 @@
     "api": "npm run dev --workspace apps/api",
     "web": "npm run dev --workspace apps/web",
     "migrate": "npm run migrate --workspace apps/api",
-    "seed": "npm run seed --workspace apps/api"
+    "seed": "npm run seed --workspace apps/api",
+    "crear-superadmin": "npm run crear-superadmin --workspace apps/api",
+    "backup": "npm run backup --workspace apps/api",
+    "build": "npm run build --workspace apps/web",
+    "start": "npm run start --workspace apps/api"
   }
 }

@@ -10,8 +10,8 @@ const { hoy, semanaDelPlan, edadDe } = require('../utils/fechas');
 const { progresoDe } = require('../utils/progreso');
 
 // El profesor tiene que tener membresía ACTIVA (se lee de la base, no del token)
-function agrupacionDe(usuarioId) {
-  const m = membresias.buscarVigentePorUsuario(usuarioId);
+async function agrupacionDe(usuarioId) {
+  const m = await membresias.buscarVigentePorUsuario(usuarioId);
   if (!m || m.estado !== 'activa') throw httpError(403, 'Primero tenés que ser parte de una agrupación');
   return m.agrupacionId;
 }
@@ -22,49 +22,49 @@ const formato = (f) => ({
   cuotaEstado: f.cuota_estado, cuotaVenceEl: f.cuota_vence_el,
 });
 
-function listar(usuarioId, vista) {
-  const agrupacionId = agrupacionDe(usuarioId);
+async function listar(usuarioId, vista) {
+  const agrupacionId = await agrupacionDe(usuarioId);
   const filas = vista === 'sin-asignar'
-    ? alumnos.listarSinAsignar(agrupacionId)
-    : alumnos.listarDeEntrenador(agrupacionId, usuarioId);
+    ? await alumnos.listarSinAsignar(agrupacionId)
+    : await alumnos.listarDeEntrenador(agrupacionId, usuarioId);
   const lista = filas.map(formato);
-  if (vista !== 'sin-asignar') for (const a of lista) a.plan = resumenPlan(a.id);
+  if (vista !== 'sin-asignar') for (const a of lista) a.plan = await resumenPlan(a.id);
   return lista;
 }
 
 // El plan que le corresponde hoy al alumno (en curso, o el próximo programado), en una línea
-function resumenPlan(alumnoId) {
+async function resumenPlan(alumnoId) {
   const h = hoy();
-  const planes = plantillas.listarPlanesDeAlumno(alumnoId).filter((p) => p.estado === 'activo');
+  const planes = (await plantillas.listarPlanesDeAlumno(alumnoId)).filter((p) => p.estado === 'activo');
   const p = planes.find((x) => situacionDe(x) === 'en_curso') || planes.filter((x) => situacionDe(x) === 'programado').pop();
   if (!p) return null;
   const enCurso = situacionDe(p) === 'en_curso';
-  return { nombre: p.nombre, situacion: enCurso ? 'en_curso' : 'programado', semana: enCurso ? semanaDelPlan(p.fecha_inicio, h) : null, fechaInicio: p.fecha_inicio, progreso: enCurso ? progresoDe(seguimiento.progresoDePlan(p.id)) : null };
+  return { nombre: p.nombre, situacion: enCurso ? 'en_curso' : 'programado', semana: enCurso ? semanaDelPlan(p.fecha_inicio, h) : null, fechaInicio: p.fecha_inicio, progreso: enCurso ? progresoDe(await seguimiento.progresoDePlan(p.id)) : null };
 }
 
-function asignarme(usuarioId, alumnoId) {
-  const a = alumnos.buscar(alumnoId, agrupacionDe(usuarioId));
+async function asignarme(usuarioId, alumnoId) {
+  const a = await alumnos.buscar(alumnoId, await agrupacionDe(usuarioId));
   if (!a) throw httpError(404, 'Alumno no encontrado');
   if (a.entrenador_id) throw httpError(409, 'Ese alumno ya tiene un profesor asignado');
-  alumnos.cambiarEntrenador(alumnoId, usuarioId);
-  notificar.alumnoAsignado(a.id, usuarioId);
+  await alumnos.cambiarEntrenador(alumnoId, usuarioId);
+  await notificar.alumnoAsignado(a.id, usuarioId);
 }
 
 // El profesor deja al alumno: vuelve al panel general
-function soltar(usuarioId, alumnoId) {
-  const a = alumnos.buscar(alumnoId, agrupacionDe(usuarioId));
+async function soltar(usuarioId, alumnoId) {
+  const a = await alumnos.buscar(alumnoId, await agrupacionDe(usuarioId));
   if (!a || a.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
-  alumnos.cambiarEntrenador(alumnoId, null);
-  notificar.alumnoDesvinculado(a.id, usuarioId);
+  await alumnos.cambiarEntrenador(alumnoId, null);
+  await notificar.alumnoDesvinculado(a.id, usuarioId);
 }
 
 // La cuota la marca a mano el profesor asignado
-function marcarCuota(usuarioId, alumnoId, estado) {
+async function marcarCuota(usuarioId, alumnoId, estado) {
   if (!['al_dia', 'vencida'].includes(estado)) throw httpError(400, 'Estado de cuota inválido');
-  const a = alumnos.buscar(alumnoId, agrupacionDe(usuarioId));
+  const a = await alumnos.buscar(alumnoId, await agrupacionDe(usuarioId));
   if (!a || a.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
-  if (estado === 'vencida' && a.cuota_estado !== 'vencida') notificar.cuotaVencida(a.id);
-  alumnos.marcarCuota(alumnoId, estado);
+  if (estado === 'vencida' && a.cuota_estado !== 'vencida') await notificar.cuotaVencida(a.id);
+  await alumnos.marcarCuota(alumnoId, estado);
 }
 
 // Ficha del alumno: solo para su profesor asignado (incluye datos de salud, que no ve nadie más)
@@ -84,11 +84,11 @@ function pesosPorMes(registros) {
     .sort((x, y) => x.mes.localeCompare(y.mes));
 }
 
-function ficha(usuarioId, alumnoId) {
-  const agrupacionId = agrupacionDe(usuarioId);
-  const a = alumnos.datosFicha(alumnoId, agrupacionId);
+async function ficha(usuarioId, alumnoId) {
+  const agrupacionId = await agrupacionDe(usuarioId);
+  const a = await alumnos.datosFicha(alumnoId, agrupacionId);
   if (!a || a.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
-  const registros = seguimiento.listarMedidas(a.id);
+  const registros = await seguimiento.listarMedidas(a.id);
   const ultimoPeso = registros.find((r) => r.peso_kg !== null);
   const ultimoComentario = registros.find((r) => r.comentario_salud);
   return {
@@ -98,20 +98,20 @@ function ficha(usuarioId, alumnoId) {
       alimentacion: a.alimentacion || '', patologias: a.patologias || '',
       cuotaEstado: a.cuota_estado, cuotaVenceEl: a.cuota_vence_el,
     },
-    plan: resumenPlan(a.id),
+    plan: await resumenPlan(a.id),
     ultimoPeso: ultimoPeso ? { fecha: ultimoPeso.fecha, kg: ultimoPeso.peso_kg } : null,
     comentarioSalud: ultimoComentario ? { fecha: ultimoComentario.fecha, texto: ultimoComentario.comentario_salud } : null,
     pesosMensuales: pesosPorMes(registros),
-    sesiones: seguimiento.historial(a.id).map((r) => ({
+    sesiones: (await seguimiento.historial(a.id)).map((r) => ({
       id: r.id, fecha: r.fecha, estado: r.estado, comentario: r.comentario || '', semana: r.semana, dia: r.dia, titulo: r.titulo || '', plan: r.plan,
     })),
   };
 }
 
 // Lo que completaron y comentaron los alumnos de este profesor
-function seguimientoGeneral(usuarioId, soloConComentario) {
-  agrupacionDe(usuarioId);
-  return alumnos.seguimientoDe(usuarioId, soloConComentario).map((r) => ({
+async function seguimientoGeneral(usuarioId, soloConComentario) {
+  await agrupacionDe(usuarioId);
+  return (await alumnos.seguimientoDe(usuarioId, soloConComentario)).map((r) => ({
     id: r.id, fecha: r.fecha, estado: r.estado, comentario: r.comentario || '', semana: r.semana, dia: r.dia,
     titulo: r.titulo || '', plan: r.plan, alumnoId: r.alumno_id, alumno: r.alumno,
   }));

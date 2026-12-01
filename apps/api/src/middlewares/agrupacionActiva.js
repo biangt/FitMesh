@@ -3,9 +3,9 @@
 // Va después de requireAuth/requireRole en los routers de profes y alumnos.
 const membresias = require('../models/membresias.model');
 
-function requireAgrupacionActiva(req, res, next) {
+async function requireAgrupacionActiva(req, res, next) {
   try {
-    const m = membresias.buscarVigentePorUsuario(req.user.id);
+    const m = await membresias.buscarVigentePorUsuario(req.user.id);
     if (m && m.estado === 'activa' && m.agrupacionEstado === 'suspendida') {
       return res.status(403).json({
         error: 'Tu agrupación está suspendida. Contactá a quien la administra o a FitMesh.',

@@ -1,13 +1,13 @@
 # Modelo de datos
 
-Definido en `apps/api/db/migrations/001_esquema_inicial.sql` (SQLite): es el esquema definitivo, resumen de las 9 migraciones del desarrollo (ver `docs/migraciones.md`).
+Definido en `apps/api/db/migrations/001_esquema_inicial.sql` (PostgreSQL): es el esquema definitivo, resumen de las 9 migraciones del desarrollo (ver `docs/migraciones.md`).
 
 | Grupo | Tablas |
 |---|---|
 | Usuarios | `usuarios` (rol: superadmin / entrenador / atleta) |
-| Comercial | `planes_suscripcion`, `agrupaciones`, `cupos_extra`, `cambios_plan_agrupacion`, `pagos_agrupacion` |
+| Comercial | `planes_suscripcion`, `agrupaciones`, `cupos_extra`, `cambios_plan_agrupacion` |
 | Pertenencia | `membresias` (una vigente por usuario; estados: pendiente, activa, rechazada, cancelada, baja) |
-| Alumnos | `alumnos`, `historial_entrenador`, `pagos_alumno`, `registros_medida` |
+| Alumnos | `alumnos`, `historial_entrenador`, `registros_medida` |
 | Entrenamiento | `ejercicios`, `planes` (plantilla o copia por alumno), `plan_sesiones`, `sesion_ejercicios` |
 | Seguimiento | `sesiones_realizadas` (pendiente / hecha / omitida + comentario) |
 

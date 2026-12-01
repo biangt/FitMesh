@@ -15,7 +15,7 @@ const notificar = require('./notificaciones.service');
 // El superadmin no se registra solo: se crea con el seed.
 const ROLES_REGISTRABLES = ['entrenador', 'atleta'];
 
-function registrar({ nombre, email, password, confirmarPassword, rol, codigoDueno }) {
+async function registrar({ nombre, email, password, confirmarPassword, rol, codigoDueno }) {
   nombre = (nombre || '').trim();
   email = (email || '').trim().toLowerCase();
 
@@ -31,7 +31,7 @@ function registrar({ nombre, email, password, confirmarPassword, rol, codigoDuen
   if (!ROLES_REGISTRABLES.includes(rol)) {
     throw httpError(400, 'El rol debe ser "entrenador" o "atleta"');
   }
-  if (usuarios.buscarPorEmail(email)) {
+  if (await usuarios.buscarPorEmail(email)) {
     throw httpError(409, 'Ya existe un usuario con ese email');
   }
 
@@ -44,26 +44,26 @@ function registrar({ nombre, email, password, confirmarPassword, rol, codigoDuen
     if (rol !== 'entrenador') {
       throw httpError(400, 'El código de dueño solo sirve para registrarse como profesor');
     }
-    const agrupacion = agrupaciones.buscarPorCodigoDueno(normalizarCodigo(codigoDueno));
+    const agrupacion = await agrupaciones.buscarPorCodigoDueno(normalizarCodigo(codigoDueno));
     // Mismo mensaje si el código no existe o el email no coincide: no damos pistas.
     if (!agrupacion || agrupacion.dueno_email !== email) {
       throw httpError(400, 'El código de dueño no es válido para este email');
     }
-    const dueno = usuarios.crearComoDueno({ nombre, email, passwordHash, agrupacionId: agrupacion.id });
+    const dueno = await usuarios.crearComoDueno({ nombre, email, passwordHash, agrupacionId: agrupacion.id });
     if (!dueno) throw httpError(409, 'Ese código de dueño ya fue utilizado');
-    notificar.cuentaCreada(dueno, { agrupacionNombre: agrupacion.nombre });
+    await notificar.cuentaCreada(dueno, { agrupacionNombre: agrupacion.nombre });
     return dueno;
   }
 
   // Registro común: el usuario se crea SIN agrupación. Pedir ingreso es un paso aparte.
-  const nuevo = usuarios.crear({ nombre, email, passwordHash, rol });
-  notificar.cuentaCreada(nuevo);
+  const nuevo = await usuarios.crear({ nombre, email, passwordHash, rol });
+  await notificar.cuentaCreada(nuevo);
   return nuevo;
 }
 
-function login({ email, password }) {
+async function login({ email, password }) {
   email = (email || '').trim().toLowerCase();
-  const usuario = usuarios.buscarPorEmail(email);
+  const usuario = await usuarios.buscarPorEmail(email);
 
   // Mismo mensaje si falla el email o la contraseña: no le damos pistas a un atacante.
   if (!usuario || !bcrypt.compareSync(password || '', usuario.password_hash)) {
@@ -73,7 +73,7 @@ function login({ email, password }) {
     throw httpError(403, 'Tu cuenta está desactivada');
   }
 
-  const perfil = usuarios.buscarPorId(usuario.id);
+  const perfil = await usuarios.buscarPorId(usuario.id);
   const membresia = perfil.membresia;
   const activa = membresia && membresia.estado === 'activa';
 
@@ -99,27 +99,27 @@ function login({ email, password }) {
 const hashDeToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 
 // Siempre responde igual, exista o no el email: así nadie puede averiguar qué emails tienen cuenta.
-function pedirRecuperacion({ email }) {
+async function pedirRecuperacion({ email }) {
   email = (email || '').trim().toLowerCase();
   if (!email.includes('@')) throw httpError(400, 'Ingresá un email válido');
-  const usuario = usuarios.buscarPorEmail(email);
+  const usuario = await usuarios.buscarPorEmail(email);
   if (!usuario || usuario.activo === 0) return;
-  if (reset.pidioHace(usuario.id, 60)) return; // un pedido por minuto como máximo
+  if (await reset.pidioHace(usuario.id, 60)) return; // un pedido por minuto como máximo
   const token = crypto.randomBytes(32).toString('hex');
-  reset.crear(usuario.id, hashDeToken(token));
-  notificar.recuperarContrasena(usuario, token);
+  await reset.crear(usuario.id, hashDeToken(token));
+  await notificar.recuperarContrasena(usuario, token);
 }
 
-function restablecer({ token, password, confirmarPassword }) {
+async function restablecer({ token, password, confirmarPassword }) {
   const errorPassword = errorDePassword(password);
   if (errorPassword) throw httpError(400, errorPassword);
   if (password !== confirmarPassword) throw httpError(400, 'Las contraseñas no coinciden');
-  const pedido = token ? reset.buscarVigente(hashDeToken(token)) : null;
+  const pedido = token ? await reset.buscarVigente(hashDeToken(token)) : null;
   if (!pedido) throw httpError(400, 'El link no es válido o ya venció. Pedí uno nuevo.');
-  if (!reset.usar(pedido.id, pedido.usuario_id, bcrypt.hashSync(password, 10))) {
+  if (!await reset.usar(pedido.id, pedido.usuario_id, bcrypt.hashSync(password, 10))) {
     throw httpError(400, 'El link no es válido o ya venció. Pedí uno nuevo.');
   }
-  notificar.contrasenaCambiada(usuarios.buscarPorId(pedido.usuario_id));
+  await notificar.contrasenaCambiada(await usuarios.buscarPorId(pedido.usuario_id));
 }
 
 module.exports = { registrar, login, pedirRecuperacion, restablecer };

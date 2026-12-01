@@ -4,7 +4,7 @@ Plataforma para reemplazar el envío manual de rutinas por WhatsApp: los entrena
 
 - **Panel web** para entrenadores (y superadmin).
 - **PWA** para atletas (misma app `apps/web`, rutas por rol).
-- **API REST** (Express) + base relacional (SQLite en desarrollo).
+- **API REST** (Express) + base relacional (PostgreSQL).
 
 ## Estructura
 

@@ -22,8 +22,8 @@ function aObjeto(fila) {
 }
 
 // Devuelve la membresía vigente (pendiente o activa) del usuario, o undefined si no tiene.
-function buscarVigentePorUsuario(usuarioId) {
-  const fila = db
+async function buscarVigentePorUsuario(usuarioId) {
+  const fila = await db
     .prepare(
       `SELECT m.id, m.agrupacion_id, m.es_dueno, m.estado, a.nombre AS agrupacion_nombre,
               a.estado AS agrupacion_estado, a.vence_el, a.dias_gracia
@@ -34,25 +34,25 @@ function buscarVigentePorUsuario(usuarioId) {
   return fila ? aObjeto(fila) : undefined;
 }
 
-function crearPendiente(usuarioId, agrupacionId) {
-  return db
+async function crearPendiente(usuarioId, agrupacionId) {
+  const r = await db
     .prepare(`INSERT INTO membresias (usuario_id, agrupacion_id, estado) VALUES (?, ?, 'pendiente')`)
-    .run(usuarioId, agrupacionId).lastInsertRowid;
+    .run(usuarioId, agrupacionId);
+  return r.lastInsertRowid;
 }
 
 // Cancela la solicitud pendiente del usuario. Devuelve true si había una.
-function cancelarPendiente(usuarioId) {
-  return (
-    db
+async function cancelarPendiente(usuarioId) {
+  const r = await db
       .prepare(
-        `UPDATE membresias SET estado = 'cancelada', resuelta_en = datetime('now')
+        `UPDATE membresias SET estado = 'cancelada', resuelta_en = ahora()
          WHERE usuario_id = ? AND estado = 'pendiente'`
       )
-      .run(usuarioId).changes === 1
-  );
+      .run(usuarioId);
+  return r.changes === 1;
 }
 
-function listarPendientes(agrupacionId) {
+async function listarPendientes(agrupacionId) {
   return db
     .prepare(
       `SELECT m.id, m.solicitada_en, u.nombre, u.email, u.rol
@@ -63,7 +63,7 @@ function listarPendientes(agrupacionId) {
     .all(agrupacionId);
 }
 
-function buscarPorId(id) {
+async function buscarPorId(id) {
   return db
     .prepare(
       `SELECT m.*, u.rol AS usuario_rol FROM membresias m JOIN usuarios u ON u.id = m.usuario_id WHERE m.id = ?`
@@ -71,54 +71,55 @@ function buscarPorId(id) {
     .get(id);
 }
 
-function contarAlumnosActivos(agrupacionId) {
-  return db
+async function contarAlumnosActivos(agrupacionId) {
+  const fila = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
        WHERE m.agrupacion_id = ? AND m.estado = 'activa' AND u.rol = 'atleta'`
     )
-    .get(agrupacionId).n;
+    .get(agrupacionId);
+  return fila.n;
 }
 
 // Plan + cupos extra vigentes
-function limiteDeAlumnos(agrupacionId) {
-  return db
+async function limiteDeAlumnos(agrupacionId) {
+  const fila = await db
     .prepare(
       `SELECT p.max_alumnos + (
          SELECT COALESCE(SUM(c.cantidad), 0) FROM cupos_extra c
-         WHERE c.agrupacion_id = a.id AND date('now') BETWEEN c.vigente_desde AND c.vigente_hasta
+         WHERE c.agrupacion_id = a.id AND hoy() BETWEEN c.vigente_desde AND c.vigente_hasta
        ) AS limite
        FROM agrupaciones a JOIN planes_suscripcion p ON p.id = a.plan_id WHERE a.id = ?`
     )
-    .get(agrupacionId).limite;
+    .get(agrupacionId);
+  return fila.limite;
 }
 
 // Rechazar: un solo UPDATE
-function rechazar(id, resueltaPor) {
-  return (
-    db
+async function rechazar(id, resueltaPor) {
+  const r = await db
       .prepare(
-        `UPDATE membresias SET estado = 'rechazada', resuelta_en = datetime('now'), resuelta_por = ?
+        `UPDATE membresias SET estado = 'rechazada', resuelta_en = ahora(), resuelta_por = ?
          WHERE id = ? AND estado = 'pendiente'`
       )
-      .run(resueltaPor, id).changes === 1
-  );
+      .run(resueltaPor, id);
+  return r.changes === 1;
 }
 
 // Aprobar: activa la membresía y, si es alumno, crea su ficha (con o sin entrenador). Todo junto o nada.
-function aprobar(id, resueltaPor, { usuarioId, esAlumno, entrenadorId }) {
-  return db.transaction(() => {
-    const cambio = db
+async function aprobar(id, resueltaPor, { usuarioId, esAlumno, entrenadorId }) {
+  return db.transaction(async () => {
+    const cambio = await db
       .prepare(
-        `UPDATE membresias SET estado = 'activa', resuelta_en = datetime('now'), resuelta_por = ?
+        `UPDATE membresias SET estado = 'activa', resuelta_en = ahora(), resuelta_por = ?
          WHERE id = ? AND estado = 'pendiente'`
       )
       .run(resueltaPor, id);
     if (cambio.changes !== 1) return false;
     if (esAlumno) {
-      db.prepare('INSERT OR IGNORE INTO alumnos (usuario_id, entrenador_id) VALUES (?, ?)').run(usuarioId, entrenadorId);
+      await db.prepare('INSERT OR IGNORE INTO alumnos (usuario_id, entrenador_id) VALUES (?, ?)').run(usuarioId, entrenadorId);
       if (entrenadorId) {
-        db.prepare('INSERT INTO historial_entrenador (alumno_id, entrenador_id) VALUES (?, ?)').run(usuarioId, entrenadorId);
+        await db.prepare('INSERT INTO historial_entrenador (alumno_id, entrenador_id) VALUES (?, ?)').run(usuarioId, entrenadorId);
       }
     }
     return true;

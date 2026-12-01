@@ -2,10 +2,8 @@ node_modules/
 .env
 *.log
 .DS_Store
-# Base de datos local (SQLite)
-apps/api/db/*.sqlite
-apps/api/db/*.sqlite-journal
-apps/api/db/*.sqlite-shm
-apps/api/db/*.sqlite-wal
+# Copias de seguridad de la base (contienen datos de usuarios)
+apps/api/db/backups/
 dist/
 build/
+apps/api/db/backups/

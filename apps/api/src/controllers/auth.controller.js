@@ -3,18 +3,18 @@
 const authService = require('../services/auth.service');
 const usuarios = require('../models/usuarios.model');
 
-function registrar(req, res, next) {
+async function registrar(req, res, next) {
   try {
-    const usuario = authService.registrar(req.body);
+    const usuario = await authService.registrar(req.body);
     res.status(201).json({ usuario });
   } catch (error) {
     next(error); // el errorHandler lo convierte en respuesta
   }
 }
 
-function login(req, res, next) {
+async function login(req, res, next) {
   try {
-    const resultado = authService.login(req.body);
+    const resultado = await authService.login(req.body);
     res.json(resultado); // { token, usuario }
   } catch (error) {
     next(error);
@@ -22,27 +22,27 @@ function login(req, res, next) {
 }
 
 // "¿Quién soy?": devuelve el usuario dueño del token (sirve para probar que el token anda)
-function yo(req, res, next) {
+async function yo(req, res, next) {
   try {
-    const usuario = usuarios.buscarPorId(req.user.id);
+    const usuario = await usuarios.buscarPorId(req.user.id);
     res.json({ usuario });
   } catch (error) {
     next(error);
   }
 }
 
-function olvide(req, res, next) {
+async function olvide(req, res, next) {
   try {
-    authService.pedirRecuperacion(req.body || {});
+    await authService.pedirRecuperacion(req.body || {});
     res.json({ ok: true });
   } catch (error) {
     next(error);
   }
 }
 
-function restablecer(req, res, next) {
+async function restablecer(req, res, next) {
   try {
-    authService.restablecer(req.body || {});
+    await authService.restablecer(req.body || {});
     res.json({ ok: true });
   } catch (error) {
     next(error);

@@ -40,27 +40,27 @@ function obtenerTransporte() {
 }
 
 // Registra el mail y lo envía sin esperar. No lanza errores hacia afuera.
-function enviar({ para, asunto, tipo, titulo, parrafos, boton, privado = false }) {
+async function enviar({ para, asunto, tipo, titulo, parrafos, boton, privado = false }) {
   try {
     if (!para || !String(para).includes('@')) return;
     const contenido = { titulo: titulo || asunto, parrafos, boton };
     const texto = armarTexto(contenido);
     const modoSmtp = env.mailMode === 'smtp';
     // Si el mail lleva un link secreto, el registro del superadmin no guarda el contenido
-    const id = mails.registrar({ para, asunto, tipo, texto: privado ? '(Contenido oculto por seguridad: lleva un link personal)' : texto, estado: modoSmtp ? 'enviado' : 'simulado' });
+    const id = await mails.registrar({ para, asunto, tipo, texto: privado ? '(Contenido oculto por seguridad: lleva un link personal)' : texto, estado: modoSmtp ? 'enviado' : 'simulado' });
     if (!modoSmtp) {
       console.log(`[mail simulado] ${tipo} → ${para}: ${asunto}`);
       return;
     }
     obtenerTransporte()
       .sendMail({ from: env.mailFrom, to: para, subject: asunto, text: texto, html: armarHtml(contenido) })
-      .catch((e) => {
+      .catch(async (e) => {
         console.error('[mail error]', e.message);
-        mails.marcar(id, 'error', String(e.message).slice(0, 300));
+        try { await mails.marcar(id, 'error', String(e.message).slice(0, 300)); } catch (_) { /* nada más que hacer */ }
       });
   } catch (e) {
     console.error('[mail error]', e.message);
-    try { mails.registrar({ para: para || '?', asunto: asunto || '?', tipo: tipo || '?', texto: '', estado: 'error', error: String(e.message).slice(0, 300) }); } catch (_) { /* nada más que hacer */ }
+    try { await mails.registrar({ para: para || '?', asunto: asunto || '?', tipo: tipo || '?', texto: '', estado: 'error', error: String(e.message).slice(0, 300) }); } catch (_) { /* nada más que hacer */ }
   }
 }
 

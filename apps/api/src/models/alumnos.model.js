@@ -8,36 +8,36 @@ const BASE = `FROM alumnos a
   JOIN membresias m ON m.usuario_id = u.id AND m.estado = 'activa'
   LEFT JOIN usuarios e ON e.id = a.entrenador_id`;
 
-function listarDeEntrenador(agrupacionId, entrenadorId) {
+async function listarDeEntrenador(agrupacionId, entrenadorId) {
   return db.prepare(`SELECT ${COLUMNAS} ${BASE} WHERE m.agrupacion_id = ? AND a.entrenador_id = ? ORDER BY u.nombre`)
     .all(agrupacionId, entrenadorId);
 }
 
-function listarSinAsignar(agrupacionId) {
+async function listarSinAsignar(agrupacionId) {
   return db.prepare(`SELECT ${COLUMNAS} ${BASE} WHERE m.agrupacion_id = ? AND a.entrenador_id IS NULL ORDER BY u.nombre`)
     .all(agrupacionId);
 }
 
 // Un alumno solo cuenta si su membresía activa es de esa agrupación
-function buscar(alumnoId, agrupacionId) {
+async function buscar(alumnoId, agrupacionId) {
   return db.prepare(`SELECT ${COLUMNAS} ${BASE} WHERE u.id = ? AND m.agrupacion_id = ?`).get(alumnoId, agrupacionId);
 }
 
 // Cambia de entrenador (o lo deja sin asignar con null) y guarda el historial. Todo junto o nada.
-function cambiarEntrenador(alumnoId, entrenadorId) {
-  db.transaction(() => {
-    db.prepare(`UPDATE historial_entrenador SET hasta = datetime('now') WHERE alumno_id = ? AND hasta IS NULL`).run(alumnoId);
-    db.prepare('UPDATE alumnos SET entrenador_id = ? WHERE usuario_id = ?').run(entrenadorId, alumnoId);
-    db.prepare('INSERT INTO historial_entrenador (alumno_id, entrenador_id) VALUES (?, ?)').run(alumnoId, entrenadorId);
+async function cambiarEntrenador(alumnoId, entrenadorId) {
+  await db.transaction(async () => {
+    await db.prepare(`UPDATE historial_entrenador SET hasta = ahora() WHERE alumno_id = ? AND hasta IS NULL`).run(alumnoId);
+    await db.prepare('UPDATE alumnos SET entrenador_id = ? WHERE usuario_id = ?').run(entrenadorId, alumnoId);
+    await db.prepare('INSERT INTO historial_entrenador (alumno_id, entrenador_id) VALUES (?, ?)').run(alumnoId, entrenadorId);
   })();
 }
 
-function marcarCuota(alumnoId, estado) {
-  db.prepare('UPDATE alumnos SET cuota_estado = ? WHERE usuario_id = ?').run(estado, alumnoId);
+async function marcarCuota(alumnoId, estado) {
+  await db.prepare('UPDATE alumnos SET cuota_estado = ? WHERE usuario_id = ?').run(estado, alumnoId);
 }
 
 // Datos de la ficha del alumno (los de salud salen aparte, de registros_medida)
-function datosFicha(alumnoId, agrupacionId) {
+async function datosFicha(alumnoId, agrupacionId) {
   return db
     .prepare(
       `SELECT u.id, u.nombre, u.email, a.entrenador_id, a.fecha_nac, a.altura_cm, a.alimentacion, a.patologias, a.cuota_estado, a.cuota_vence_el, m.resuelta_en AS desde
@@ -49,7 +49,7 @@ function datosFicha(alumnoId, agrupacionId) {
 }
 
 // Últimas sesiones marcadas por los alumnos de este profesor
-function seguimientoDe(entrenadorId, soloConComentario) {
+async function seguimientoDe(entrenadorId, soloConComentario) {
   return db
     .prepare(
       `SELECT r.id, r.fecha, r.estado, r.comentario, s.semana, s.dia, s.titulo, p.nombre AS plan,
