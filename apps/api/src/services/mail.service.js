@@ -1,5 +1,6 @@
 // Capa "service": arma y envía los mails con la identidad visual de FitMesh.
-// Modo 'consola' (por defecto): no envía nada, solo guarda el mail en el registro. Modo 'smtp': envía de verdad.
+// Modo 'consola' (por defecto): no envía nada, solo guarda el mail en el registro. Modo 'smtp': envía con nodemailer.
+// Modo 'brevo': envía por HTTPS (puerto 443) con la API de Brevo; sirve en Render gratis, que bloquea el SMTP.
 // Un mail que falla NUNCA debe romper la acción principal (aprobar una solicitud, activar un plan...).
 const env = require('../config/env');
 const mails = require('../models/mails.model');
@@ -39,6 +40,26 @@ function obtenerTransporte() {
   return transporte;
 }
 
+// "FitMesh <correo@dominio.com>" → { name, email }
+function separarRemitente(texto) {
+  const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(texto || '');
+  return m ? { name: m[1] || undefined, email: m[2] } : { email: String(texto || '').trim() };
+}
+
+// Envío por la API de Brevo. Devuelve una promesa que falla con un mensaje claro (sin mostrar la clave).
+async function enviarPorBrevo({ para, asunto, texto, html }) {
+  const res = await fetch(env.brevoApiUrl, {
+    method: 'POST',
+    headers: { 'api-key': env.brevoApiKey || '', 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: separarRemitente(env.mailFrom), to: [{ email: para }], subject: asunto, htmlContent: html, textContent: texto }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) {
+    const cuerpo = await res.json().catch(() => ({}));
+    throw new Error(`Brevo respondió ${res.status}: ${cuerpo.message || 'sin detalle'}`);
+  }
+}
+
 // Registra el mail y lo envía sin esperar. No lanza errores hacia afuera.
 async function enviar({ para, asunto, tipo, titulo, parrafos, boton, privado = false }) {
   try {
@@ -46,15 +67,19 @@ async function enviar({ para, asunto, tipo, titulo, parrafos, boton, privado = f
     const contenido = { titulo: titulo || asunto, parrafos, boton };
     const texto = armarTexto(contenido);
     const modoSmtp = env.mailMode === 'smtp';
+    const modoBrevo = env.mailMode === 'brevo';
+    const envioReal = modoSmtp || modoBrevo;
     // Si el mail lleva un link secreto, el registro del superadmin no guarda el contenido
-    const id = await mails.registrar({ para, asunto, tipo, texto: privado ? '(Contenido oculto por seguridad: lleva un link personal)' : texto, estado: modoSmtp ? 'enviado' : 'simulado' });
-    if (!modoSmtp) {
+    const id = await mails.registrar({ para, asunto, tipo, texto: privado ? '(Contenido oculto por seguridad: lleva un link personal)' : texto, estado: envioReal ? 'enviado' : 'simulado' });
+    if (!envioReal) {
       console.log(`[mail simulado] ${tipo} → ${para}: ${asunto}`);
       return;
     }
-    obtenerTransporte()
-      .sendMail({ from: env.mailFrom, to: para, subject: asunto, text: texto, html: armarHtml(contenido) })
-      .catch(async (e) => {
+    const html = armarHtml(contenido);
+    const envio = modoBrevo
+      ? enviarPorBrevo({ para, asunto, texto, html })
+      : obtenerTransporte().sendMail({ from: env.mailFrom, to: para, subject: asunto, text: texto, html });
+    envio.catch(async (e) => {
         console.error('[mail error]', e.message);
         try { await mails.marcar(id, 'error', String(e.message).slice(0, 300)); } catch (_) { /* nada más que hacer */ }
       });
@@ -64,4 +89,4 @@ async function enviar({ para, asunto, tipo, titulo, parrafos, boton, privado = f
   }
 }
 
-module.exports = { enviar, armarHtml };
+module.exports = { enviar, armarHtml, separarRemitente };

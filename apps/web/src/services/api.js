@@ -31,16 +31,24 @@ export async function api(ruta, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
+    if (navigator.onLine) console.warn('[FitMesh] No se pudo conectar con la API. ¿Está corriendo (npm run api)? Ruta:', ruta);
     throw new Error(navigator.onLine
-      ? 'No se pudo conectar con el servidor. ¿Está corriendo la API (npm run api)?'
+      ? 'No pudimos conectarnos con el servidor. Probá de nuevo en unos minutos.'
       : 'Sin conexión a internet. Probá de nuevo cuando tengas señal.');
   }
   const datos = await res.json().catch(() => ({}));
   if (!res.ok) {
-    // Si la API no contestó con un mensaje propio, damos una pista según el código.
+    // Si la API no contestó con un mensaje propio, el usuario ve un texto simple;
+    // la pista técnica para el equipo queda solo en la consola del navegador (F12).
+    if (!datos.error && !datos.mensaje) {
+      const tecnica = res.status === 404
+        ? 'La API no reconoce esta ruta: reiniciala (Ctrl+C y npm run api) para que tome los cambios.'
+        : res.status >= 500 ? 'La API respondió con error del servidor: mirá la terminal donde corre npm run api.' : 'Respuesta de error sin mensaje.';
+      console.warn(`[FitMesh] ${method} /api${ruta} → ${res.status}. ${tecnica}`);
+    }
     const pista = res.status === 404
-      ? 'La API no reconoce esta acción: detenela (Ctrl+C) y volvé a iniciarla con npm run api para que tome los cambios.'
-      : res.status >= 500 ? 'La API no respondió bien. Revisá que esté corriendo (npm run api) y mirá la consola.' : 'Algo salió mal';
+      ? 'No pudimos completar la acción. Probá de nuevo en unos minutos.'
+      : res.status >= 500 ? 'Tuvimos un problema en el servidor. Probá de nuevo en unos minutos.' : 'Algo salió mal';
     const error = new Error(datos.error || datos.mensaje || pista);
     error.status = res.status;
     // La agrupación se suspendió con la sesión abierta: mandamos a la pantalla de aviso.

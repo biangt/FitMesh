@@ -23,6 +23,8 @@ if (fs.existsSync(path.join(carpetaWeb, 'index.html'))) {
     express.static(carpetaWeb, {
       setHeaders(res, file) {
         if (/(sw\.js|index\.html)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+        // Los archivos de /assets llevan un código en el nombre (cambia con cada build): se guardan un año
+        else if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       },
     })
   );

@@ -19,6 +19,10 @@ if (enProduccion) {
   }
 }
 
+if (process.env.MAIL_MODE === 'brevo' && !process.env.BREVO_API_KEY) {
+  console.warn('AVISO: MAIL_MODE=brevo pero falta BREVO_API_KEY; los mails van a fallar.');
+}
+
 module.exports = {
   enProduccion,
   // Carpeta con la web compilada (apps/web/dist). Si existe, la API la sirve (modo "todo junto")
@@ -33,8 +37,11 @@ module.exports = {
   // Neon y la mayoría de las bases en la nube exigen conexión cifrada; poné DATABASE_SSL=false para una base local
   databaseSsl: process.env.DATABASE_SSL ? process.env.DATABASE_SSL === 'true' : /sslmode=require/.test(process.env.DATABASE_URL || ''),
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-  // Mails: 'consola' (por defecto) no envía nada, solo registra; 'smtp' envía de verdad con nodemailer
+  // Mails: 'consola' (por defecto) no envía nada, solo registra; 'smtp' envía con nodemailer (no funciona en Render gratis);
+  // 'brevo' envía por HTTPS con la API de Brevo (funciona en cualquier hosting)
   mailMode: process.env.MAIL_MODE || 'consola',
+  brevoApiKey: process.env.BREVO_API_KEY,
+  brevoApiUrl: process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email',
   mailFrom: process.env.MAIL_FROM || 'FitMesh <no-responder@fitmesh.test>',
   appUrl: process.env.APP_URL || 'http://localhost:5173',
   smtp: {

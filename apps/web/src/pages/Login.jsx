@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import AuthLayout, { estiloBoton, estiloInput } from '../components/AuthLayout.jsx';
 import { Link } from 'react-router-dom';
+import CampoContrasena from '../components/CampoContrasena.jsx';
 import { destinoPara, useAuth } from '../context/AuthContext.jsx';
 
 export default function Login() {
@@ -32,7 +33,7 @@ export default function Login() {
     <AuthLayout pestana="login">
       <form onSubmit={enviar} className="space-y-4">
         <input className={estiloInput} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input className={estiloInput} type="password" placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <CampoContrasena autoComplete="current-password" placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} required />
         {error && <p className="text-naranja text-sm">{error}</p>}
         <button className={estiloBoton} disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
         <Link to="/olvide" className="block text-center text-sm text-gris underline">¿Olvidaste tu contraseña?</Link>

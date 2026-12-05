@@ -54,3 +54,19 @@ Recordatorio diario opcional de entrenamiento (necesita que el alumno lo active 
 
 ## Qué NO se manda
 Cada sesión completada, cada registro de peso, mensajes entre profe y alumno.
+
+## Envío por Brevo (para producción en Render)
+Render gratis **bloquea el SMTP** (puertos 25/465/587), así que Gmail por SMTP no funciona allá. El modo `brevo` envía por HTTPS (puerto 443) con la API de Brevo, que tiene plan gratis de 300 mails por día y no pide tarjeta.
+
+Variables (`apps/api/.env` o variables de entorno de Render):
+| Variable | Valor |
+|---|---|
+| `MAIL_MODE` | `brevo` |
+| `BREVO_API_KEY` | clave de API creada en Brevo (empieza con `xkeysib-`). Es un secreto: no se sube a GitHub ni se pega en el chat. |
+| `MAIL_FROM` | `FitMesh <tu-correo-verificado-en-brevo>` (el remitente tiene que estar verificado en Brevo) |
+
+Cómo se prepara Brevo: crear cuenta en brevo.com → Senders, Domains & IPs → agregar y verificar el remitente (con el código que llega al mail) → SMTP & API → API Keys → crear clave.
+
+Limitación sin dominio propio: Brevo cambia la parte del dominio del remitente por una suya (`brevosend.com`) porque Gmail no deja autenticar `@gmail.com`; los mails salen pero pueden caer en spam. Con un dominio propio autenticado (SPF/DKIM) salen con el remitente real.
+
+Modos: `consola` (solo registra), `smtp` (nodemailer, sirve en la PC), `brevo` (HTTPS, sirve en Render). Un mail que falla queda como `error` en el registro del superadmin y nunca rompe la acción.

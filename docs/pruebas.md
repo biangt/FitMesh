@@ -197,3 +197,24 @@ Requisito: `DATABASE_URL` en `apps/api/.env` (ver `docs/postgres.md`) y `npm ins
 3. `npm run api` y repetir los recorridos 1 a 22: todo debe comportarse igual que con SQLite (login, agrupaciones, solicitudes, ejercicios, plantillas, planes, seguimiento, mails, avisos).
 4. Registrarse con un mail ya usado → "Ya existe un usuario con ese email" (409), no un error 500.
 5. `npm test` → 1 prueba pasa. `npm run backup` → crea un `.sql` (necesita `pg_dump`; si no está instalado, avisa).
+
+## Recorrido 24 — Ojito para ver la contraseña
+1. En **Iniciar sesión**, escribí una contraseña: a la derecha del campo hay un ojito. Al tocarlo la clave se ve en texto y el ícono pasa a "ojo tachado"; al tocarlo de nuevo se vuelve a ocultar.
+2. En **Crear cuenta** y en **Restablecer contraseña** hay un ojito en cada uno de los dos campos (contraseña y repetición), independientes entre sí.
+3. El ojito no envía el formulario ni roba el foco de forma rara: se puede tocar con el mouse o con Tab + Enter, y tiene hover como el resto de los botones.
+4. Con lector de pantalla o al pasar el mouse, el botón dice "Mostrar contraseña" / "Ocultar contraseña".
+
+## Recorrido 25 — Mails por Brevo
+Requisito: cuenta de Brevo con remitente verificado y `MAIL_MODE=brevo`, `BREVO_API_KEY` y `MAIL_FROM` en `apps/api/.env`; reiniciar la API (Ctrl+C y `npm run api`, el `.env` no se recarga solo).
+1. "¿Olvidaste tu contraseña?" con un mail registrado → llega el mail (revisar spam). En la pestaña Mails del superadmin figura como `enviado`.
+2. Poner una clave de API incorrecta y repetir → la acción responde igual (no se rompe), el mail queda como `error` con "Brevo respondió 401" y la terminal muestra `[mail error]`.
+3. Con `MAIL_MODE=consola` → no se envía nada y la terminal muestra `[mail simulado]`.
+
+## Recorrido 26 — Chequeo de producción (antes de Render)
+Se prueba con `NODE_ENV=production`, una base PostgreSQL vacía y `npm run build` hecho.
+1. Sin `JWT_SECRET` (o con el de ejemplo, o de menos de 32 caracteres) la API no arranca y explica cómo generarlo.
+2. Sin `DATABASE_URL` en producción la API no arranca.
+3. `npm run migrate` crea el esquema; `npm run crear-superadmin -- "Nombre" mail` crea el primer superadmin (pide la contraseña en una terminal real).
+4. La API sirve la web: `/` y `/login` devuelven la página; `/api/inexistente` devuelve JSON 404; `/api/health` responde `{ ok: true }` sin tocar la base (sirve para los pings).
+5. `sw.js` e `index.html` salen con `no-cache`; los archivos de `/assets` con caché de un año.
+6. Login del superadmin y "Olvidé mi contraseña" funcionan; el link del mail usa `APP_URL`.
