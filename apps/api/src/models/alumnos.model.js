@@ -2,20 +2,38 @@
 const db = require('../config/db');
 
 const COLUMNAS = `u.id, u.nombre, u.email, a.entrenador_id, e.nombre AS entrenador_nombre,
-                  a.cuota_estado, a.cuota_vence_el`;
+                  a.cuota_estado, a.cuota_vence_el, a.archivado_en`;
 const BASE = `FROM alumnos a
   JOIN usuarios u ON u.id = a.usuario_id
   JOIN membresias m ON m.usuario_id = u.id AND m.estado = 'activa'
   LEFT JOIN usuarios e ON e.id = a.entrenador_id`;
 
 async function listarDeEntrenador(agrupacionId, entrenadorId) {
-  return db.prepare(`SELECT ${COLUMNAS} ${BASE} WHERE m.agrupacion_id = ? AND a.entrenador_id = ? ORDER BY u.nombre`)
+  return db.prepare(`SELECT ${COLUMNAS} ${BASE} WHERE m.agrupacion_id = ? AND a.entrenador_id = ? AND a.archivado_en IS NULL ORDER BY u.nombre`)
     .all(agrupacionId, entrenadorId);
 }
 
 async function listarSinAsignar(agrupacionId) {
-  return db.prepare(`SELECT ${COLUMNAS} ${BASE} WHERE m.agrupacion_id = ? AND a.entrenador_id IS NULL ORDER BY u.nombre`)
+  return db.prepare(`SELECT ${COLUMNAS} ${BASE} WHERE m.agrupacion_id = ? AND a.entrenador_id IS NULL AND a.archivado_en IS NULL ORDER BY u.nombre`)
     .all(agrupacionId);
+}
+
+// Alumnos archivados de la agrupación (los ven todos los profes, para poder desarchivarlos)
+async function listarArchivados(agrupacionId) {
+  return db.prepare(`SELECT ${COLUMNAS} ${BASE} WHERE m.agrupacion_id = ? AND a.archivado_en IS NOT NULL ORDER BY a.archivado_en DESC, u.nombre`)
+    .all(agrupacionId);
+}
+
+// Archivar / desarchivar: el alumno no se borra ni pierde su historial
+async function archivar(alumnoId, profeId) {
+  const r = await db.prepare('UPDATE alumnos SET archivado_en = ahora(), archivado_por = ? WHERE usuario_id = ? AND archivado_en IS NULL')
+    .run(profeId, alumnoId);
+  return r.changes === 1;
+}
+async function desarchivar(alumnoId) {
+  const r = await db.prepare('UPDATE alumnos SET archivado_en = NULL, archivado_por = NULL WHERE usuario_id = ? AND archivado_en IS NOT NULL')
+    .run(alumnoId);
+  return r.changes === 1;
 }
 
 // Un alumno solo cuenta si su membresía activa es de esa agrupación
@@ -59,10 +77,10 @@ async function seguimientoDe(entrenadorId, soloConComentario) {
        JOIN planes p ON p.id = s.plan_id
        JOIN alumnos a ON a.usuario_id = p.alumno_id
        JOIN usuarios u ON u.id = a.usuario_id
-       WHERE a.entrenador_id = ? ${soloConComentario ? "AND r.comentario IS NOT NULL" : ''}
+       WHERE a.entrenador_id = ? AND a.archivado_en IS NULL ${soloConComentario ? "AND r.comentario IS NOT NULL" : ''}
        ORDER BY r.fecha DESC, r.id DESC LIMIT 60`
     )
     .all(entrenadorId);
 }
 
-module.exports = { datosFicha, seguimientoDe, listarDeEntrenador, listarSinAsignar, buscar, cambiarEntrenador, marcarCuota };
+module.exports = { datosFicha, seguimientoDe, listarDeEntrenador, listarSinAsignar, listarArchivados, archivar, desarchivar, buscar, cambiarEntrenador, marcarCuota };

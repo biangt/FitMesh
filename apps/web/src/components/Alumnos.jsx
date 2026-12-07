@@ -3,16 +3,18 @@ import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
 import BarraProgreso from './BarraProgreso.jsx';
 import Buscador, { SinResultados } from './Buscador.jsx';
+import { useConfirmar } from './Confirmar.jsx';
 import FichaAlumno from './FichaAlumno.jsx';
 import PlanAlumno from './PlanAlumno.jsx';
 
-// Lista de alumnos. vista="mios" (los del profesor) o "sin-asignar" (panel general).
+// Lista de alumnos. vista="mios" (los del profesor), "sin-asignar" (panel general) o "archivados".
 export default function Alumnos({ vista }) {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [conPlan, setConPlan] = useState(null); // alumno cuyo plan se está viendo
   const [conFicha, setConFicha] = useState(null); // alumno cuya ficha se está viendo
+  const [confirmar, dialogo] = useConfirmar();
 
   const cargar = useCallback(async () => {
     try {
@@ -35,6 +37,15 @@ export default function Alumnos({ vista }) {
     }
   }
 
+  async function archivar(a) {
+    const ok = await confirmar({
+      titulo: `¿Archivar a ${a.nombre}?`,
+      texto: 'Deja de verse en las pantallas principales y no ocupa cupo de la agrupación. No se borra nada: lo podés desarchivar desde la pestaña "Archivados".',
+      boton: 'Archivar',
+    });
+    if (ok) accion(a.id, 'archivar');
+  }
+
   if (conPlan) return <PlanAlumno alumno={conPlan} alVolver={() => { setConPlan(null); cargar(); }} />;
   if (conFicha) {
     return (
@@ -48,10 +59,15 @@ export default function Alumnos({ vista }) {
 
   return (
     <div className="space-y-2">
+      {dialogo}
+      {vista === 'archivados' && lista.length > 0 && (
+        <p className="text-xs text-gris">Los archivados no ocupan cupo. Para volver a verlos en las pantallas principales, desarchivalos (hace falta un cupo libre).</p>
+      )}
       {error && <p className="text-naranja text-sm">{error}</p>}
       {lista.length === 0 && (
         <p className="text-gris text-sm">
-          {vista === 'mios' ? 'Todavía no tenés alumnos. Asignate alguno desde "Sin asignar".' : 'No hay alumnos sin asignar.'}
+          {vista === 'mios' ? 'Todavía no tenés alumnos. Asignate alguno desde "Sin asignar".'
+            : vista === 'archivados' ? 'No hay alumnos archivados.' : 'No hay alumnos sin asignar.'}
         </p>
       )}
       {lista.length > 0 && <Buscador valor={q} alCambiar={setQ} placeholder="Buscar alumno por nombre, email o plan" />}
@@ -60,13 +76,18 @@ export default function Alumnos({ vista }) {
         <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-lavanda bg-lav-clara p-3">
           <div className="text-sm">
             <b>{a.nombre}</b><br /><span className="text-gris">{a.email}</span>
+            {vista === 'archivados' && (
+              <><br /><span className="text-xs text-violeta">Archivado el {a.archivadoEn?.split('-').reverse().join('/')} · {a.entrenadorNombre ? `Profe: ${a.entrenadorNombre}` : 'Sin profe'}</span></>
+            )}
             {vista === 'mios' && (
               <><br /><span className="text-xs text-violeta">{a.plan ? (a.plan.situacion === 'en_curso' ? `${a.plan.nombre} · Semana ${a.plan.semana}/4` : `${a.plan.nombre} · programado`) : 'Sin plan'}</span>
               {a.plan?.progreso && <><br /><BarraProgreso progreso={a.plan.progreso} compacto /></>}</>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            {vista === 'mios' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {vista === 'archivados' ? (
+              <button onClick={() => accion(a.id, 'desarchivar')} className={`${btn} bg-verde`}>Desarchivar</button>
+            ) : vista === 'mios' ? (
               <>
                 <button
                   onClick={() => accion(a.id, 'cuota', { estado: a.cuotaEstado === 'al_dia' ? 'vencida' : 'al_dia' })}
@@ -78,9 +99,13 @@ export default function Alumnos({ vista }) {
                 <button onClick={() => setConFicha(a)} className={`${btn} bg-durazno`}>Ficha</button>
                 <button onClick={() => setConPlan(a)} className={`${btn} bg-lavanda`}>Plan</button>
                 <button onClick={() => accion(a.id, 'soltar')} className={btn}>Desvincular</button>
+                <button onClick={() => archivar(a)} className={btn}>Archivar</button>
               </>
             ) : (
-              <button onClick={() => accion(a.id, 'asignarme')} className={`${btn} bg-verde`}>Asignármelo</button>
+              <>
+                <button onClick={() => accion(a.id, 'asignarme')} className={`${btn} bg-verde`}>Asignármelo</button>
+                <button onClick={() => archivar(a)} className={btn}>Archivar</button>
+              </>
             )}
           </div>
         </div>

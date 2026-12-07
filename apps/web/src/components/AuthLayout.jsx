@@ -30,5 +30,8 @@ const tab = (activa) =>
 
 export const estiloInput =
   'w-full rounded-full border border-lavanda bg-lav-clara px-4 py-2.5 outline-none focus:border-violeta';
+// Cuadros de texto de varias líneas: borde redondeado FIJO (con rounded-full el radio crecía al estirar el cuadro y tapaba el texto)
+export const estiloTextarea =
+  'w-full rounded-2xl border border-lavanda bg-lav-clara px-4 py-2.5 outline-none focus:border-violeta resize-y';
 export const estiloBoton =
   'w-full rounded-full bg-naranja text-white font-semibold py-2.5 disabled:opacity-60';

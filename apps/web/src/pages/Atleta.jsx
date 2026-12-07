@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useActualizarCada } from '../utils/useActualizarCada.js';
 import AvisoSinConexion from '../components/AvisoSinConexion.jsx';
 import Historial from '../components/Historial.jsx';
 import InstalarApp from '../components/InstalarApp.jsx';
@@ -9,8 +10,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 const PESTANAS = [['plan', 'Mi plan'], ['historial', 'Historial'], ['datos', 'Mis datos']];
 
 export default function Atleta() {
-  const { usuario, logout } = useAuth();
+  const { usuario, logout, refrescar } = useAuth();
   const [tab, setTab] = useState('plan');
+
+  // Al entrar (y cada tanto) se pone al día: así ve a su profe apenas se lo asignan
+  const alDia = () => refrescar().catch(() => {});
+  useEffect(() => { alDia(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useActualizarCada(alDia, 60000);
 
   return (
     <div className="min-h-screen p-4 flex justify-center">
@@ -19,6 +25,9 @@ export default function Atleta() {
           <div>
             <h1 className="text-lg font-bold">FitMesh</h1>
             <p className="text-xs text-lavanda">{usuario.nombre} · {usuario.membresia?.agrupacionNombre}</p>
+            <p className="text-xs text-lavanda">
+              {usuario.membresia?.entrenadorNombre ? `Tu profe: ${usuario.membresia.entrenadorNombre}` : 'Todavía no tenés profe asignado'}
+            </p>
           </div>
           <button onClick={logout} className="rounded-full border border-crema px-4 py-1.5 text-sm">Salir</button>
         </header>

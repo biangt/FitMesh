@@ -51,6 +51,8 @@ export async function api(ruta, { method = 'GET', body } = {}) {
       : res.status >= 500 ? 'Tuvimos un problema en el servidor. Probá de nuevo en unos minutos.' : 'Algo salió mal';
     const error = new Error(datos.error || datos.mensaje || pista);
     error.status = res.status;
+    error.codigo = datos.codigo;
+    error.datos = datos.datos; // datos extra para que la pantalla ofrezca opciones (ej: planes que se cruzan)
     // La agrupación se suspendió con la sesión abierta: mandamos a la pantalla de aviso.
     if (datos.codigo === 'AGRUPACION_SUSPENDIDA' && window.location.pathname !== '/suspendida') {
       window.location.assign('/suspendida');

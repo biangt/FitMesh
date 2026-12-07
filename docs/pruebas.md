@@ -218,3 +218,29 @@ Se prueba con `NODE_ENV=production`, una base PostgreSQL vacía y `npm run build
 4. La API sirve la web: `/` y `/login` devuelven la página; `/api/inexistente` devuelve JSON 404; `/api/health` responde `{ ok: true }` sin tocar la base (sirve para los pings).
 5. `sw.js` e `index.html` salen con `no-cache`; los archivos de `/assets` con caché de un año.
 6. Login del superadmin y "Olvidé mi contraseña" funcionan; el link del mail usa `APP_URL`.
+
+## Recorrido 27 — Pestañas del profesor en el celu
+1. Abrí el panel del profesor (dueño: 6 pestañas) en una pantalla angosta (celular o F12 → modo celular, ~390 px).
+2. Todas las pestañas mantienen el texto en una sola línea; la barra se desliza de costado con el dedo y no se ve la barra de scroll.
+3. Al tocar una pestaña que quedó cortada, la barra la centra sola (por ejemplo "Solicitudes").
+4. En pantalla ancha (computadora) las pestañas ocupan todo el ancho y no hay desplazamiento. "Cerrar sesión" no se parte en dos líneas.
+
+## 28. Test completo de la rama `desarrollo` (2026-12-07)
+- API de punta a punta con base limpia: ~80 chequeos (login/validaciones de contraseña, superadmin y agrupaciones, dueño con código, solicitudes, alumnos, ejercicios, plantillas, planes, vista del alumno, mails). Todo OK.
+- Interfaz (celu 390px y escritorio, profe/atleta/admin): sin scroll horizontal ni errores de consola. Build de producción OK. `npm test` OK.
+- Bug encontrado y corregido: un id no numérico en la URL (ej. `/api/membresias/abc/aprobar`) daba 500 con el mensaje crudo de Postgres. Ahora responde 400 "Dato inválido en el pedido" y los errores 500 ya no muestran detalles internos. Archivo: `apps/api/src/middlewares/errorHandler.js`.
+
+## 29. Correcciones del testing manual de Abi (2026-12-07)
+Hallazgos del documento "testing Abi 7 diciembre" (probados sobre `master`), corregidos en `desarrollo`. Probado con base limpia (migraciones 001+002): 38 chequeos de API nuevos + interfaz en celu y escritorio con Playwright.
+- **Bug 01** (redirige a /atleta): no es un fallo. `/` va a `/login` y el login redirige solo si hay una sesión guardada en el navegador (localStorage) de una prueba anterior. Para probar desde cero: cerrar sesión o borrar el almacenamiento del sitio.
+- **Bug 02** (código de dueño): ahora se puede usar desde una cuenta ya creada. Unirme → "Tengo un código de dueño" (solo cuentas de profesor; el email debe coincidir con el que dio de alta el superadmin). Si pegan un código de dueño donde va el de invitación, el mensaje les explica qué hacer. API: `POST /api/membresias/dueno`.
+- **Bug 03** (cancelar solicitud aprobada): la API responde 409 "Tu solicitud ya fue resuelta" (antes 404 mudo) y la pantalla se pone al día sola; además la pantalla de solicitud pendiente consulta cada 10 s y avanza cuando el dueño aprueba.
+- **Bug 04**: el aviso "Creada: …" del superadmin va arriba, fuera del formulario, con botón Cerrar.
+- **Bugs 05 y 06**: los `window.confirm` del navegador se reemplazaron por una ventana propia (`components/Confirmar.jsx`): copiar semana, eliminar plantilla, finalizar plan, descartar borrador y cancelar plan programado. Se cierra con Cancelar, Escape o tocando afuera.
+- **Bug 07**: altura mínima 50 cm (antes 100), en la API y en la base (migración 002).
+- **Bug 08**: los cuadros de texto de varias líneas tienen borde redondeado fijo (`estiloTextarea`), ya no se deforma al estirar.
+- **Mejora 01**: la lista de solicitudes del dueño se actualiza sola cada 20 s (solo con la pestaña visible).
+- **Mejora 02**: la barra del alumno muestra "Tu profe: …" (o "Todavía no tenés profe asignado") y se actualiza sola.
+- **Mejora 03**: si el nuevo plan se cruza con otro, una ventana ofrece: empezar cuando termine el actual, o finalizar/cancelar el actual y empezar el nuevo. Además hay un aviso previo en "Nuevo plan".
+- **Mejora 04**: archivar alumnos. Botón "Archivar" (Mis alumnos y Sin asignar) y pestaña "Archivados" con "Desarchivar". Los archivados no ocupan cupo (ni para aprobar, ni en el tablero del superadmin, ni en los avisos), no se borran y conservan su historial. Desarchivar necesita un cupo libre. Pueden archivar: su profe, cualquier profe si está sin asignar, o el dueño; desarchivar: cualquier profe de la agrupación.
+- **Antes de mezclar a `master`:** correr `npm run migrate` contra `fitmesh-prod` (migración 002; no toca datos).

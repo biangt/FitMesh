@@ -17,7 +17,7 @@ async function planesPorTerminar(desde, hasta) {
     .prepare(
       `SELECT p.id, p.nombre, p.fecha_fin, p.alumno_id, a.entrenador_id
        FROM planes p JOIN alumnos a ON a.usuario_id = p.alumno_id
-       WHERE p.es_plantilla = 0 AND p.estado = 'activo' AND p.fecha_fin BETWEEN ? AND ?`
+       WHERE p.es_plantilla = 0 AND p.estado = 'activo' AND a.archivado_en IS NULL AND p.fecha_fin BETWEEN ? AND ?`
     )
     .all(desde, hasta);
 }
@@ -30,7 +30,8 @@ async function ocupacionDeCupos() {
               p.max_alumnos + (SELECT COALESCE(SUM(c.cantidad), 0) FROM cupos_extra c
                                WHERE c.agrupacion_id = a.id AND hoy() BETWEEN c.vigente_desde AND c.vigente_hasta) AS limite,
               (SELECT COUNT(*) FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
-               WHERE m.agrupacion_id = a.id AND m.estado = 'activa' AND u.rol = 'atleta') AS alumnos
+               LEFT JOIN alumnos al ON al.usuario_id = u.id
+               WHERE m.agrupacion_id = a.id AND m.estado = 'activa' AND u.rol = 'atleta' AND al.archivado_en IS NULL) AS alumnos
        FROM agrupaciones a JOIN planes_suscripcion p ON p.id = a.plan_id
        WHERE a.estado <> 'suspendida'`
     )

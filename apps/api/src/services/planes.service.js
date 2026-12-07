@@ -91,7 +91,18 @@ async function activar(usuarioId, planId, fechaInicio) {
   const fechaFin = sumarDias(fechaInicio, 27);
   const choque = await plantillas.buscarSuperpuesto(alumno.id, fechaInicio, fechaFin, plan.id);
   if (choque) {
-    throw httpError(409, `Se cruza con el plan "${choque.nombre}" del ${formatear(choque.fecha_inicio)} al ${formatear(choque.fecha_fin)}`);
+    // Además del mensaje, devolvemos los datos para que la pantalla ofrezca salidas (otra fecha, finalizar o cancelar el otro plan)
+    const planes = await plantillas.listarPlanesDeAlumno(alumno.id);
+    const h = hoy();
+    const ultimoFin = planes.filter((p) => p.estado === 'activo' && p.id !== plan.id && p.fecha_fin >= h).map((p) => p.fecha_fin).sort().pop();
+    throw httpError(409, `Se cruza con el plan "${choque.nombre}" del ${formatear(choque.fecha_inicio)} al ${formatear(choque.fecha_fin)}`, {
+      codigo: 'PLAN_SUPERPUESTO',
+      datos: {
+        choque: { id: choque.id, nombre: choque.nombre, fechaInicio: choque.fecha_inicio, fechaFin: choque.fecha_fin, situacion: situacionDe(choque) },
+        sugerenciaDespues: sumarDias(ultimoFin, 1),   // empezar cuando termine el último plan
+        sugerenciaFinalizando: sumarDias(h, 1),       // si se finaliza el actual hoy, el nuevo puede empezar mañana
+      },
+    });
   }
   const { dias } = await plantillas.leerContenido(plan.id);
   if (!dias.some((d) => !d.es_descanso)) throw httpError(400, 'El plan necesita al menos un día de entrenamiento');

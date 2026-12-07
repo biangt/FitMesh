@@ -14,6 +14,8 @@ function aObjeto(fila) {
       graciaHasta: estadoAgrupacion === 'en_gracia' ? finDeGracia(agrupacion) : null,
     }),
     id: fila.id,
+    // Solo para alumnos: el profe asignado (null si todavía no tiene)
+    entrenadorNombre: fila.entrenador_nombre ?? null,
     agrupacionId: fila.agrupacion_id,
     agrupacionNombre: fila.agrupacion_nombre,
     esDueno: fila.es_dueno === 1,
@@ -26,8 +28,10 @@ async function buscarVigentePorUsuario(usuarioId) {
   const fila = await db
     .prepare(
       `SELECT m.id, m.agrupacion_id, m.es_dueno, m.estado, a.nombre AS agrupacion_nombre,
-              a.estado AS agrupacion_estado, a.vence_el, a.dias_gracia
+              a.estado AS agrupacion_estado, a.vence_el, a.dias_gracia, en.nombre AS entrenador_nombre
        FROM membresias m JOIN agrupaciones a ON a.id = m.agrupacion_id
+       LEFT JOIN alumnos al ON al.usuario_id = m.usuario_id
+       LEFT JOIN usuarios en ON en.id = al.entrenador_id
        WHERE m.usuario_id = ? AND m.estado IN ('pendiente', 'activa')`
     )
     .get(usuarioId);
@@ -50,6 +54,24 @@ async function cancelarPendiente(usuarioId) {
       )
       .run(usuarioId);
   return r.changes === 1;
+}
+
+// Una persona que ya tiene cuenta usa su código de dueño: se gasta el código y queda como dueña.
+// Si tenía una solicitud pendiente, se cancela. Todo junto o nada; devuelve false si el código ya se usó.
+async function reclamarComoDueno(usuarioId, agrupacionId) {
+  return db.transaction(async () => {
+    const gastado = await db
+      .prepare('UPDATE agrupaciones SET codigo_dueno = NULL WHERE id = ? AND codigo_dueno IS NOT NULL')
+      .run(agrupacionId);
+    if (gastado.changes !== 1) return false;
+    await db
+      .prepare(`UPDATE membresias SET estado = 'cancelada', resuelta_en = ahora() WHERE usuario_id = ? AND estado = 'pendiente'`)
+      .run(usuarioId);
+    await db
+      .prepare(`INSERT INTO membresias (usuario_id, agrupacion_id, es_dueno, estado, resuelta_en) VALUES (?, ?, 1, 'activa', ahora())`)
+      .run(usuarioId, agrupacionId);
+    return true;
+  })();
 }
 
 async function listarPendientes(agrupacionId) {
@@ -75,7 +97,8 @@ async function contarAlumnosActivos(agrupacionId) {
   const fila = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
-       WHERE m.agrupacion_id = ? AND m.estado = 'activa' AND u.rol = 'atleta'`
+       LEFT JOIN alumnos al ON al.usuario_id = u.id
+       WHERE m.agrupacion_id = ? AND m.estado = 'activa' AND u.rol = 'atleta' AND al.archivado_en IS NULL`
     )
     .get(agrupacionId);
   return fila.n;
@@ -127,6 +150,6 @@ async function aprobar(id, resueltaPor, { usuarioId, esAlumno, entrenadorId }) {
 }
 
 module.exports = {
-  buscarVigentePorUsuario, crearPendiente, cancelarPendiente, listarPendientes,
+  buscarVigentePorUsuario, crearPendiente, cancelarPendiente, reclamarComoDueno, listarPendientes,
   buscarPorId, contarAlumnosActivos, limiteDeAlumnos, rechazar, aprobar,
 };

@@ -3,6 +3,7 @@ import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
 import { estiloInput } from './AuthLayout.jsx';
 import Buscador, { SinResultados } from './Buscador.jsx';
+import { useConfirmar } from './Confirmar.jsx';
 import PlantillaEditor from './PlantillaEditor.jsx';
 
 // Lista de plantillas de la agrupación; al elegir una se abre el editor.
@@ -11,6 +12,7 @@ export default function Plantillas() {
   const [abierta, setAbierta] = useState(null);
   const [nombre, setNombre] = useState('');
   const [error, setError] = useState('');
+  const [confirmar, dialogo] = useConfirmar();
   const [q, setQ] = useState('');
 
   const cargar = useCallback(async () => {
@@ -36,7 +38,7 @@ export default function Plantillas() {
   }
 
   async function eliminar(p) {
-    if (!window.confirm(`¿Eliminar la plantilla "${p.nombre}"? Los planes ya asignados no se borran.`)) return;
+    if (!await confirmar({ titulo: `¿Eliminar la plantilla "${p.nombre}"?`, texto: 'Los planes ya asignados no se borran.', boton: 'Eliminar', peligro: true })) return;
     try {
       await api(`/plantillas/${p.id}`, { method: 'DELETE' });
       await cargar();
@@ -52,6 +54,7 @@ export default function Plantillas() {
   const visibles = filtrar(lista, q, (p) => [p.nombre, p.creador]);
   return (
     <div className="space-y-4 text-left">
+      {dialogo}
       <p className="text-sm text-gris">Reutilizá planes para varios alumnos. Al asignar una plantilla se crea una copia individual.</p>
       <form onSubmit={crear} className="flex gap-2">
         <input className={estiloInput} placeholder="Nombre de la nueva plantilla" value={nombre} onChange={(e) => setNombre(e.target.value)} required />

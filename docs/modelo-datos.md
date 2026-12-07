@@ -25,3 +25,8 @@ Definido en `apps/api/db/migrations/001_esquema_inicial.sql` (PostgreSQL): es el
 - Un plan dura siempre **4 semanas** (`plan_sesiones.semana` entre 1 y 4). Cada semana tiene de 1 a 7 **días** (`dia`), mostrados como "Día 1", "Día 2"…; no dependen del día de la semana. Un día puede ser de descanso (`es_descanso`) y tener un título opcional.
 - Cada ejercicio de un día (`sesion_ejercicios`) se mide con `cantidad` + `unidad` (`min`, `km`, `m`), `series`, `descanso_seg`, `intensidad` (texto libre) e `indicaciones`.
 - `ejercicios`: biblioteca por agrupación con `categoria` (`correr`, `complementario`, `fuerza`) y baja lógica (`activo`). La carga inicial sale de `src/utils/ejerciciosBase.js`.
+
+
+## Cambios de la migración 002 (2026-12-07)
+- `alumnos.archivado_en` (NULL = activo) y `alumnos.archivado_por`: los archivados no cuentan para el cupo.
+- `alumnos.altura_cm`: ahora entre 50 y 250 cm (antes 100 a 250).

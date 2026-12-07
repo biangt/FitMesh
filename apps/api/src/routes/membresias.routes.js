@@ -8,6 +8,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.post('/solicitar', requireRole('entrenador', 'atleta'), c.solicitar);
+router.post('/dueno', requireRole('entrenador'), c.reclamarDueno); // usar el código de dueño desde una cuenta ya creada
 router.delete('/mia', c.cancelar);
 router.get('/pendientes', requireRole('entrenador'), c.pendientes);
 router.post('/:id/aprobar', requireRole('entrenador'), c.aprobar);

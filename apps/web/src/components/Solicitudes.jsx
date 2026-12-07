@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
+import { useActualizarCada } from '../utils/useActualizarCada.js';
 import Buscador, { SinResultados } from './Buscador.jsx';
 
 // Lista de pedidos de ingreso. Solo la ve (y la API solo la permite) la persona dueña.
@@ -9,15 +10,17 @@ export default function Solicitudes() {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
 
-  const cargar = useCallback(async () => {
+  // silencioso = consulta automática de fondo: si falla (ej: sin señal un instante) no mostramos error
+  const cargar = useCallback(async (silencioso = false) => {
     try {
       setLista((await api('/membresias/pendientes')).solicitudes);
     } catch (e) {
-      setError(e.message);
+      if (!silencioso) setError(e.message);
     }
   }, []);
 
   useEffect(() => { cargar(); }, [cargar]);
+  useActualizarCada(() => cargar(true)); // las solicitudes nuevas aparecen solas
 
   async function resolver(id, accion, body) {
     setError('');

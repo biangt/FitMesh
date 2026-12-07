@@ -104,8 +104,8 @@ async function guardarPerfil(usuarioId, { fechaNac, alturaCm, alimentacion, pato
     if (edad < 10 || edad > 100) throw httpError(400, 'Revisá la fecha de nacimiento (edad entre 10 y 100 años)');
   }
   const altura = alturaCm === '' || alturaCm === null || alturaCm === undefined ? null : Number(alturaCm);
-  if (altura !== null && !(Number.isInteger(altura) && altura >= 100 && altura <= 250)) {
-    throw httpError(400, 'La altura debe estar entre 100 y 250 cm');
+  if (altura !== null && !(Number.isInteger(altura) && altura >= 50 && altura <= 250)) {
+    throw httpError(400, 'La altura debe estar entre 50 y 250 cm');
   }
   await seg.guardarPerfil(id, {
     fechaNac, alturaCm: altura,

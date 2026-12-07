@@ -20,15 +20,16 @@ const formato = (f) => ({
   id: f.id, nombre: f.nombre, email: f.email,
   entrenadorId: f.entrenador_id, entrenadorNombre: f.entrenador_nombre || null,
   cuotaEstado: f.cuota_estado, cuotaVenceEl: f.cuota_vence_el,
+  archivadoEn: f.archivado_en ? f.archivado_en.slice(0, 10) : null,
 });
 
 async function listar(usuarioId, vista) {
   const agrupacionId = await agrupacionDe(usuarioId);
-  const filas = vista === 'sin-asignar'
-    ? await alumnos.listarSinAsignar(agrupacionId)
+  const filas = vista === 'sin-asignar' ? await alumnos.listarSinAsignar(agrupacionId)
+    : vista === 'archivados' ? await alumnos.listarArchivados(agrupacionId)
     : await alumnos.listarDeEntrenador(agrupacionId, usuarioId);
   const lista = filas.map(formato);
-  if (vista !== 'sin-asignar') for (const a of lista) a.plan = await resumenPlan(a.id);
+  if (vista !== 'sin-asignar' && vista !== 'archivados') for (const a of lista) a.plan = await resumenPlan(a.id);
   return lista;
 }
 
@@ -45,6 +46,7 @@ async function resumenPlan(alumnoId) {
 async function asignarme(usuarioId, alumnoId) {
   const a = await alumnos.buscar(alumnoId, await agrupacionDe(usuarioId));
   if (!a) throw httpError(404, 'Alumno no encontrado');
+  if (a.archivado_en) throw httpError(409, 'Ese alumno está archivado: desarchivalo primero');
   if (a.entrenador_id) throw httpError(409, 'Ese alumno ya tiene un profesor asignado');
   await alumnos.cambiarEntrenador(alumnoId, usuarioId);
   await notificar.alumnoAsignado(a.id, usuarioId);
@@ -56,6 +58,33 @@ async function soltar(usuarioId, alumnoId) {
   if (!a || a.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
   await alumnos.cambiarEntrenador(alumnoId, null);
   await notificar.alumnoDesvinculado(a.id, usuarioId);
+}
+
+// Archivar: el alumno deja de verse en las pantallas principales y no ocupa cupo, pero no se borra nada.
+// Puede archivarlo su profe, cualquier profe si está sin asignar, o la persona dueña.
+async function archivar(usuarioId, alumnoId) {
+  const m = await membresias.buscarVigentePorUsuario(usuarioId);
+  if (!m || m.estado !== 'activa') throw httpError(403, 'Primero tenés que ser parte de una agrupación');
+  const a = await alumnos.buscar(alumnoId, m.agrupacionId);
+  if (!a) throw httpError(404, 'Alumno no encontrado');
+  if (a.archivado_en) throw httpError(409, 'Ese alumno ya está archivado');
+  if (a.entrenador_id && a.entrenador_id !== usuarioId && !m.esDueno) {
+    throw httpError(403, 'Solo su profe o la persona dueña de la agrupación pueden archivar a este alumno');
+  }
+  await alumnos.archivar(alumnoId, usuarioId);
+}
+
+// Desarchivar: vuelve a la pantalla principal con el mismo profe de antes. Necesita un cupo libre.
+async function desarchivar(usuarioId, alumnoId) {
+  const agrupacionId = await agrupacionDe(usuarioId);
+  const a = await alumnos.buscar(alumnoId, agrupacionId);
+  if (!a) throw httpError(404, 'Alumno no encontrado');
+  if (!a.archivado_en) throw httpError(409, 'Ese alumno no está archivado');
+  const limite = await membresias.limiteDeAlumnos(agrupacionId);
+  if ((await membresias.contarAlumnosActivos(agrupacionId)) >= limite) {
+    throw httpError(409, `La agrupación alcanzó su límite de ${limite} alumnos: no hay cupo para desarchivarlo`);
+  }
+  await alumnos.desarchivar(alumnoId);
 }
 
 // La cuota la marca a mano el profesor asignado
@@ -117,4 +146,4 @@ async function seguimientoGeneral(usuarioId, soloConComentario) {
   }));
 }
 
-module.exports = { listar, ficha, seguimientoGeneral, asignarme, soltar, marcarCuota };
+module.exports = { listar, ficha, seguimientoGeneral, asignarme, soltar, marcarCuota, archivar, desarchivar };
