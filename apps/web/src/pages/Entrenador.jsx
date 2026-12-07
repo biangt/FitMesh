@@ -18,6 +18,7 @@ export default function Entrenador() {
     ['mios', 'Mis alumnos'],
     ['seguimiento', 'Seguimiento'],
     ['sin-asignar', 'Sin asignar'],
+    ['archivados', 'Archivados'],
     ['plantillas', 'Plantillas'],
     ['ejercicios', 'Ejercicios'],
     ...(esDueno ? [['solicitudes', 'Solicitudes']] : []),

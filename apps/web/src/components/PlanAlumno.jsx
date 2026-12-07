@@ -82,7 +82,19 @@ export default function PlanAlumno({ alumno, alVolver }) {
 
       <form onSubmit={crear} className="space-y-2 rounded-2xl border border-lavanda p-3">
         <h3 className="text-sm font-medium text-violeta">Nuevo plan</h3>
-        <p className="text-xs text-gris">Se crea una copia de la plantilla solo para este alumno. Podés dejar uno programado mientras el actual sigue en curso.</p>
+        <p className="text-xs text-gris">Se crea una copia de la plantilla solo para este alumno.</p>
+        {(() => {
+          // Aviso previo: un alumno no puede tener dos planes a la vez
+          const vigentes = datos.planes.filter((p) => ['en_curso', 'programado'].includes(p.situacion));
+          if (!vigentes.length) return null;
+          const actual = vigentes.find((p) => p.situacion === 'en_curso') || vigentes[0];
+          return (
+            <p className="rounded-xl bg-durazno px-3 py-2 text-xs">
+              {actual.situacion === 'en_curso' ? `Ya tiene "${actual.nombre}" en curso` : `Ya tiene "${actual.nombre}" programado`} hasta el {fmt(actual.fechaFin)}.
+              Un alumno no puede tener dos planes a la vez: el nuevo se propone desde el {fmt(datos.sugerenciaInicio)}, y si querés otra cosa te ofrecemos finalizar o cancelar el actual.
+            </p>
+          );
+        })()}
         {plantillas.length === 0 ? (
           <p className="text-sm">Primero armá una plantilla en la pestaña "Plantillas".</p>
         ) : (

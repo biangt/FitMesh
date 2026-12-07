@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
-import { estiloBoton, estiloInput } from './AuthLayout.jsx';
+import { estiloBoton, estiloInput, estiloTextarea } from './AuthLayout.jsx';
+import { useConfirmar } from './Confirmar.jsx';
 
+const fmtFecha = (f) => (f ? f.split('-').reverse().join('/') : '');
 const diaVacio = () => ({ titulo: '', esDescanso: false, bloques: [] });
 const bloqueVacio = (ejercicioId) => ({
   ejercicioId, series: '', cantidad: '', unidad: 'min', descansoSeg: '', intensidad: '', indicaciones: '',
@@ -17,6 +19,7 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
   const [semana, setSemana] = useState(1);
   const [error, setError] = useState('');
   const [guardado, setGuardado] = useState(false);
+  const [confirmar, dialogo] = useConfirmar();
   const [fecha, setFecha] = useState(() => fechaSugerida || new Date().toLocaleDateString('en-CA')); // AAAA-MM-DD
 
   useEffect(() => {
@@ -46,8 +49,9 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
   const cambiarBloque = (i, j, campo, valor) => editar((p) => { diasDe(p)[i].bloques[j][campo] = valor; });
 
   // Copia los días de la semana actual a otra(s). Reemplaza lo que hubiera ahí.
-  function copiarSemana(destinos) {
-    if (!window.confirm(`Esto reemplaza el contenido de ${destinos.length === 1 ? `la semana ${destinos[0]}` : 'las otras semanas'}. ¿Seguir?`)) return;
+  async function copiarSemana(destinos) {
+    const donde = destinos.length === 1 ? `la semana ${destinos[0]}` : 'las otras semanas';
+    if (!await confirmar({ titulo: '¿Copiar esta semana?', texto: `Esto reemplaza el contenido de ${donde}.`, boton: 'Copiar y reemplazar' })) return;
     editar((p) => {
       const origen = structuredClone(diasDe(p));
       for (const s of p.semanas) if (destinos.includes(s.semana)) s.dias = structuredClone(origen);
@@ -69,8 +73,9 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
   }
 
   // Acciones de un plan de alumno: asignar (activar), finalizar, descartar/cancelar
+  // "confirmacion" = { titulo, texto, boton } para pedir confirmación dentro del sistema antes de actuar
   async function accionPlan(ruta, body, confirmacion) {
-    if (confirmacion && !window.confirm(confirmacion)) return;
+    if (confirmacion && !await confirmar({ ...confirmacion, peligro: true })) return;
     setError('');
     try {
       if (ruta === 'activar') {
@@ -81,6 +86,33 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
       if (r.plan) setPlan(r.plan);
       else alVolver();
     } catch (e) {
+      if (e.codigo === 'PLAN_SUPERPUESTO') return resolverChoque(e.datos, body.fechaInicio);
+      setError(e.message);
+    }
+  }
+
+  // El alumno ya tiene otro plan en esas fechas: ofrecemos las salidas, sin dejar al profe con un error suelto
+  async function resolverChoque({ choque, sugerenciaDespues, sugerenciaFinalizando }) {
+    const enCurso = choque.situacion === 'en_curso';
+    const opciones = [{ valor: 'despues', texto: `Empezar este plan el ${fmtFecha(sugerenciaDespues)}, cuando termine` }];
+    opciones.push(enCurso
+      ? { valor: 'finalizar', texto: `Finalizar "${choque.nombre}" hoy y empezar este el ${fmtFecha(sugerenciaFinalizando)}` }
+      : { valor: 'cancelar', texto: `Cancelar "${choque.nombre}" (programado) y usar esas fechas` });
+    const eleccion = await confirmar({
+      titulo: 'El alumno ya tiene un plan en esas fechas',
+      texto: `"${choque.nombre}" va del ${fmtFecha(choque.fechaInicio)} al ${fmtFecha(choque.fechaFin)}${enCurso ? ' y está en curso' : ''}. Un alumno no puede tener dos planes a la vez. ¿Qué querés hacer?`,
+      opciones, cancelar: 'No asignar todavía',
+    });
+    if (!eleccion) return;
+    try {
+      let nuevaFecha = fecha;
+      if (eleccion === 'despues') nuevaFecha = sugerenciaDespues;
+      if (eleccion === 'finalizar') { await api(`/planes/${choque.id}/finalizar`, { method: 'POST', body: {} }); nuevaFecha = sugerenciaFinalizando; }
+      if (eleccion === 'cancelar') { await api(`/planes/${choque.id}/cancelar`, { method: 'POST', body: {} }); }
+      setFecha(nuevaFecha);
+      const r = await api(`${base}/${id}/activar`, { method: 'POST', body: { fechaInicio: nuevaFecha } });
+      if (r.plan) setPlan(r.plan); else alVolver();
+    } catch (e) {
       setError(e.message);
     }
   }
@@ -90,6 +122,7 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
 
   return (
     <div className="space-y-4 text-left">
+      {dialogo}
       <button onClick={alVolver} className="text-sm text-gris underline">← Volver a las plantillas</button>
       {plan.alumno && (
         <p className="text-sm">
@@ -163,7 +196,7 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
           )}
         </div>
 
-        <textarea className={`${estiloInput} rounded-2xl`} rows={2} placeholder="Indicaciones generales del plan (opcional)" value={plan.indicaciones} onChange={(e) => editar((p) => { p.indicaciones = e.target.value; })} />
+        <textarea className={estiloTextarea} rows={2} placeholder="Indicaciones generales del plan (opcional)" value={plan.indicaciones} onChange={(e) => editar((p) => { p.indicaciones = e.target.value; })} />
       </fieldset>
 
       {error && <p className="text-naranja text-sm">{error}</p>}
@@ -177,17 +210,17 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-lavanda p-3">
           <label className="text-sm text-gris">Empieza el <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={chico + ' !w-auto'} /></label>
           <button onClick={() => accionPlan('activar', { fechaInicio: fecha })} className="rounded-full bg-verde border border-tinta px-4 py-1.5 text-sm font-medium">Asignar plan</button>
-          <button onClick={() => accionPlan('cancelar', {}, '¿Descartar este borrador?')} className="rounded-full border border-naranja text-naranja px-4 py-1.5 text-sm">Descartar borrador</button>
+          <button onClick={() => accionPlan('cancelar', {}, { titulo: '¿Descartar este borrador?', texto: 'Se pierde este borrador del plan. La plantilla original no se toca.', boton: 'Descartar' })} className="rounded-full border border-naranja text-naranja px-4 py-1.5 text-sm">Descartar borrador</button>
         </div>
       )}
       {plan.alumno && plan.situacion === 'en_curso' && (
         <div className="flex flex-wrap gap-2 rounded-2xl border border-lavanda p-3">
-          <button onClick={() => accionPlan('finalizar', {}, '¿Dar el plan por terminado hoy? Las fechas que quedaban se liberan.')} className="rounded-full bg-verde border border-tinta px-4 py-1.5 text-sm font-medium">Finalizar plan</button>
+          <button onClick={() => accionPlan('finalizar', {}, { titulo: '¿Finalizar el plan?', texto: 'Se da por terminado hoy y las fechas que quedaban se liberan.', boton: 'Finalizar plan' })} className="rounded-full bg-verde border border-tinta px-4 py-1.5 text-sm font-medium">Finalizar plan</button>
         </div>
       )}
       {plan.alumno && plan.situacion === 'programado' && (
         <div className="flex flex-wrap gap-2 rounded-2xl border border-lavanda p-3">
-          <button onClick={() => accionPlan('cancelar', {}, '¿Cancelar este plan programado?')} className="rounded-full border border-naranja text-naranja px-4 py-1.5 text-sm">Cancelar plan programado</button>
+          <button onClick={() => accionPlan('cancelar', {}, { titulo: '¿Cancelar este plan programado?', texto: 'El alumno ya no lo va a ver.', boton: 'Cancelar plan' })} className="rounded-full border border-naranja text-naranja px-4 py-1.5 text-sm">Cancelar plan programado</button>
         </div>
       )}
     </div>

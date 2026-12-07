@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
-import { estiloBoton } from './AuthLayout.jsx';
+import { estiloBoton, estiloTextarea } from './AuthLayout.jsx';
 import { fechaCorta } from '../utils/formato.js';
 
 const OPCIONES = ['Vegetariano', 'Vegano', 'Celíaco', 'Sin lactosa'];
@@ -111,7 +111,7 @@ function Perfil() {
         <input className={campo} maxLength={100} placeholder="Otra (ej: alergia a frutos secos)" value={otra} onChange={(e) => setOtra(e.target.value)} />
       </div>
       <label className="text-xs text-gris space-y-1 block">Patologías o condiciones de salud
-        <textarea rows={2} maxLength={500} className={`${campo} rounded-2xl`} placeholder="Ej: asma, operación de rodilla" value={p.patologias} onChange={cambiar('patologias')} />
+        <textarea rows={2} maxLength={500} className={estiloTextarea} placeholder="Ej: asma, operación de rodilla" value={p.patologias} onChange={cambiar('patologias')} />
       </label>
       {error && <p className="text-naranja text-sm">{error}</p>}
       <button className={estiloBoton}>Guardar perfil</button>
@@ -152,7 +152,7 @@ function Registro() {
       <form onSubmit={guardar} className="space-y-2">
         <h3 className="text-sm font-semibold text-violeta">Registro de hoy</h3>
         <input className={campo} inputMode="decimal" placeholder="Peso (kg)" value={peso} onChange={(e) => setPeso(e.target.value)} />
-        <textarea rows={2} maxLength={500} className={`${campo} rounded-2xl`} placeholder="Comentario de salud. Ej: me molesta la rodilla derecha" value={comentario} onChange={(e) => setComentario(e.target.value)} />
+        <textarea rows={2} maxLength={500} className={estiloTextarea} placeholder="Comentario de salud. Ej: me molesta la rodilla derecha" value={comentario} onChange={(e) => setComentario(e.target.value)} />
         {error && <p className="text-naranja text-sm">{error}</p>}
         <button className={estiloBoton}>Guardar registro</button>
         {ok && <p className="text-sm text-verde font-medium text-center">Guardado ✓</p>}

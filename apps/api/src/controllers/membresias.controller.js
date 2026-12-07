@@ -8,6 +8,10 @@ exports.solicitar = manejar(async (req, res) => {
   await service.solicitar(req.user, req.body.codigo);
   res.status(201).json({ usuario: await usuarios.buscarPorId(req.user.id) });
 });
+exports.reclamarDueno = manejar(async (req, res) => {
+  await service.reclamarDueno(req.user.id, req.body?.codigo);
+  res.status(201).json({ usuario: await usuarios.buscarPorId(req.user.id) });
+});
 exports.cancelar = manejar(async (req, res) => {
   await service.cancelar(req.user.id);
   res.json({ usuario: await usuarios.buscarPorId(req.user.id) });

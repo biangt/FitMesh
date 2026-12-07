@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useActualizarCada } from '../utils/useActualizarCada.js';
 import { useNavigate } from 'react-router-dom';
 import PantallaBase from '../components/PantallaBase.jsx';
 import { destinoPara, useAuth } from '../context/AuthContext.jsx';
@@ -15,10 +16,28 @@ export default function SolicitudPendiente() {
     else navigate(destinoPara(nuevo), { replace: true });
   }
 
+  // Cada tanto mira sola si el dueño ya resolvió: así la pantalla nunca queda desactualizada
+  useActualizarCada(async () => {
+    try {
+      const nuevo = await refrescar();
+      if (nuevo.membresia?.estado !== 'pendiente') navigate(destinoPara(nuevo), { replace: true });
+    } catch { /* sin señal: lo reintenta en la próxima vuelta */ }
+  }, 10000);
+
   async function cancelar() {
-    const { usuario: nuevo } = await api('/membresias/mia', { method: 'DELETE' });
-    actualizarUsuario(nuevo);
-    navigate('/unirme', { replace: true });
+    setMensaje('');
+    try {
+      const { usuario: nuevo } = await api('/membresias/mia', { method: 'DELETE' });
+      actualizarUsuario(nuevo);
+      navigate('/unirme', { replace: true });
+    } catch (e) {
+      // Casi siempre: el dueño la resolvió mientras tenías la pantalla abierta. Lo decimos y nos ponemos al día.
+      setMensaje(e.message);
+      try {
+        const nuevo = await refrescar();
+        if (nuevo.membresia?.estado !== 'pendiente') navigate(destinoPara(nuevo), { replace: true });
+      } catch { /* sin señal */ }
+    }
   }
 
   return (
@@ -26,7 +45,7 @@ export default function SolicitudPendiente() {
       <p className="text-gris text-sm">
         Pediste entrar a <b>{usuario.membresia?.agrupacionNombre}</b>. Falta que el dueño la apruebe.
       </p>
-      {mensaje && <p className="text-sm text-violeta">{mensaje}</p>}
+      {mensaje && <p className={`text-sm ${mensaje.startsWith('Todavía') ? 'text-violeta' : 'text-naranja'}`}>{mensaje}</p>}
       <div className="flex gap-2 justify-center">
         <button onClick={actualizar} className="rounded-full bg-violeta text-crema px-5 py-2 text-sm">Actualizar</button>
         <button onClick={cancelar} className="rounded-full border border-tinta px-5 py-2 text-sm">Cancelar solicitud</button>

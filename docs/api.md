@@ -27,3 +27,12 @@ El `estado` que se devuelve ya tiene en cuenta el vencimiento: pasado `venceEl` 
 
 ---
 Completar a medida que se definan las user stories (solicitudes de ingreso, planes, sesiones, seguimiento).
+
+
+## Novedades (2026-12-07)
+- `POST /api/membresias/dueno` `{codigo}`: un profe con cuenta ya creada usa su código de dueño (el email debe coincidir). 201 con `usuario`.
+- `DELETE /api/membresias/mia`: si la solicitud ya no está pendiente responde 409 con `codigo: "SOLICITUD_RESUELTA"`.
+- `GET /api/alumnos?vista=archivados`, `POST /api/alumnos/:id/archivar`, `POST /api/alumnos/:id/desarchivar`.
+- `POST /api/planes/:id/activar`: si se cruza con otro plan responde 409 con `codigo: "PLAN_SUPERPUESTO"` y `datos` (`choque`, `sugerenciaDespues`, `sugerenciaFinalizando`).
+- `GET /api/auth/me` (alumno): `membresia.entrenadorNombre`.
+- Los errores de formato (ej. un id que no es número) responden 400, y los 500 no muestran detalles internos.

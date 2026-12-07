@@ -14,6 +14,14 @@ exports.soltar = manejar(async (req, res) => {
   await service.soltar(req.user.id, Number(req.params.id));
   res.json({ ok: true });
 });
+exports.archivar = manejar(async (req, res) => {
+  await service.archivar(req.user.id, Number(req.params.id));
+  res.json({ ok: true });
+});
+exports.desarchivar = manejar(async (req, res) => {
+  await service.desarchivar(req.user.id, Number(req.params.id));
+  res.json({ ok: true });
+});
 exports.cuota = manejar(async (req, res) => {
   await service.marcarCuota(req.user.id, Number(req.params.id), req.body?.estado);
   res.json({ ok: true });
