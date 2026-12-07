@@ -218,3 +218,9 @@ Se prueba con `NODE_ENV=production`, una base PostgreSQL vacía y `npm run build
 4. La API sirve la web: `/` y `/login` devuelven la página; `/api/inexistente` devuelve JSON 404; `/api/health` responde `{ ok: true }` sin tocar la base (sirve para los pings).
 5. `sw.js` e `index.html` salen con `no-cache`; los archivos de `/assets` con caché de un año.
 6. Login del superadmin y "Olvidé mi contraseña" funcionan; el link del mail usa `APP_URL`.
+
+## Recorrido 27 — Pestañas del profesor en el celu
+1. Abrí el panel del profesor (dueño: 6 pestañas) en una pantalla angosta (celular o F12 → modo celular, ~390 px).
+2. Todas las pestañas mantienen el texto en una sola línea; la barra se desliza de costado con el dedo y no se ve la barra de scroll.
+3. Al tocar una pestaña que quedó cortada, la barra la centra sola (por ejemplo "Solicitudes").
+4. En pantalla ancha (computadora) las pestañas ocupan todo el ancho y no hay desplazamiento. "Cerrar sesión" no se parte en dos líneas.

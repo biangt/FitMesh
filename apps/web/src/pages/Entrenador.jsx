@@ -26,12 +26,12 @@ export default function Entrenador() {
   return (
     <div className="min-h-screen p-4 flex justify-center">
       <div className="w-full max-w-2xl space-y-4">
-        <header className="flex items-center justify-between rounded-[22px] border border-tinta bg-violeta text-crema px-6 py-4">
+        <header className="flex items-center justify-between gap-3 rounded-[22px] border border-tinta bg-violeta text-crema px-6 py-4">
           <div>
             <h1 className="text-xl font-bold">{usuario.membresia?.agrupacionNombre}</h1>
             <p className="text-sm text-lavanda">{usuario.nombre} · profesor{esDueno ? ' (dueño)' : ''}</p>
           </div>
-          <button onClick={logout} className="rounded-full border border-crema px-4 py-1.5 text-sm">Cerrar sesión</button>
+          <button onClick={logout} className="shrink-0 whitespace-nowrap rounded-full border border-crema px-4 py-1.5 text-sm">Cerrar sesión</button>
         </header>
 
         {usuario.membresia?.agrupacionEstado === 'en_gracia' && (
@@ -40,10 +40,12 @@ export default function Entrenador() {
           </p>
         )}
 
-        <div className="flex gap-1 p-1 rounded-full bg-lav-suave">
+        {/* En el celu las 6 pestañas no entran: la barra se desliza de costado y cada pestaña mantiene su texto en una sola línea */}
+        <div className="flex gap-1 p-1 rounded-full bg-lav-suave overflow-x-auto sin-barra">
           {pestanas.map(([clave, texto]) => (
-            <button key={clave} onClick={() => irA(clave)}
-              className={`flex-1 rounded-full py-2 text-sm font-medium ${tab === clave ? 'bg-violeta text-crema' : 'text-gris'}`}>
+            <button key={clave}
+              onClick={(e) => { irA(clave); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }}
+              className={`flex-1 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ${tab === clave ? 'bg-violeta text-crema' : 'text-gris'}`}>
               {texto}
             </button>
           ))}

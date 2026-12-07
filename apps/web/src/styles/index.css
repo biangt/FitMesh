@@ -87,3 +87,7 @@ a:focus-visible {
   outline: 2px solid var(--color-naranja);
   outline-offset: 2px;
 }
+
+/* Barras con desplazamiento horizontal (pestañas en pantallas angostas), sin mostrar la barra de scroll */
+.sin-barra { scrollbar-width: none; }
+.sin-barra::-webkit-scrollbar { display: none; }
