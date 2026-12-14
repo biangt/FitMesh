@@ -138,4 +138,13 @@ async function salir(usuario) {
   await notificar.miembroSeFue(persona, m.agrupacionId);
 }
 
-module.exports = { solicitar, cancelar, reclamarDueno, listarPendientes, resolver, resumenDeMiAgrupacion, salir };
+// Panel de profesores: lo ven todos los profes de la agrupación (membresía activa leída de la base, no del token)
+async function listarProfesores(usuarioId) {
+  const m = await membresias.buscarVigentePorUsuario(usuarioId);
+  if (!m || m.estado !== 'activa') throw httpError(403, 'Todavía no sos parte de una agrupación');
+  return (await membresias.listarProfesores(m.agrupacionId)).map((f) => ({
+    id: f.id, nombre: f.nombre, esDueno: f.es_dueno === 1, alumnos: f.alumnos, soyYo: f.id === usuarioId,
+  }));
+}
+
+module.exports = { solicitar, cancelar, reclamarDueno, listarPendientes, resolver, resumenDeMiAgrupacion, salir, listarProfesores };

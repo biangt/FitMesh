@@ -23,6 +23,9 @@ exports.cancelar = manejar(async (req, res) => {
 exports.pendientes = manejar(async (req, res) => {
   res.json({ solicitudes: await service.listarPendientes(req.user.id) });
 });
+exports.profesores = manejar(async (req, res) => {
+  res.json({ profesores: await service.listarProfesores(req.user.id) });
+});
 exports.miAgrupacion = manejar(async (req, res) => {
   res.json({ agrupacion: await service.resumenDeMiAgrupacion(req.user.id) });
 });

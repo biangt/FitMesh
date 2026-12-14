@@ -12,6 +12,7 @@ router.post('/dueno', requireRole('entrenador'), c.reclamarDueno); // usar el c�
 router.delete('/mia', c.cancelar);
 router.post('/salir', requireRole('entrenador', 'atleta'), c.salir); // dejar la agrupación (la persona dueña no puede)
 router.get('/pendientes', requireRole('entrenador'), c.pendientes);
+router.get('/profesores', requireRole('entrenador'), c.profesores); // panel de profesores con su cantidad de alumnos
 router.get('/mi-agrupacion', requireRole('entrenador'), c.miAgrupacion); // código de invitación y cantidad de profesores
 router.post('/:id/aprobar', requireRole('entrenador'), c.aprobar);
 router.post('/:id/rechazar', requireRole('entrenador'), c.rechazar);
