@@ -115,6 +115,22 @@ async function contarProfesoresActivos(agrupacionId) {
   return fila.n;
 }
 
+// Profesores de la agrupación (incluida la persona dueña) con cuántos alumnos activos tiene asignados cada uno.
+// Solo nombre y cantidad: no se comparte el email ni nada de los alumnos. Los archivados no cuentan.
+async function listarProfesores(agrupacionId) {
+  return db
+    .prepare(
+      `SELECT u.id, u.nombre, m.es_dueno,
+              (SELECT COUNT(*) FROM alumnos a
+                 JOIN membresias ma ON ma.usuario_id = a.usuario_id AND ma.estado = 'activa' AND ma.agrupacion_id = m.agrupacion_id
+               WHERE a.entrenador_id = u.id AND a.archivado_en IS NULL) AS alumnos
+       FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
+       WHERE m.agrupacion_id = ? AND m.estado = 'activa' AND u.rol = 'entrenador'
+       ORDER BY m.es_dueno DESC, u.nombre`
+    )
+    .all(agrupacionId);
+}
+
 // Plan + cupos extra vigentes
 async function limiteDeAlumnos(agrupacionId) {
   const fila = await db
@@ -196,6 +212,6 @@ async function darDeBaja(usuarioId, agrupacionId, rol) {
 }
 
 module.exports = {
-  buscarVigentePorUsuario, darDeBaja, crearPendiente, cancelarPendiente, reclamarComoDueno, listarPendientes,
+  buscarVigentePorUsuario, darDeBaja, listarProfesores, crearPendiente, cancelarPendiente, reclamarComoDueno, listarPendientes,
   buscarPorId, contarAlumnosActivos, contarProfesoresActivos, limiteDeAlumnos, rechazar, aprobar,
 };

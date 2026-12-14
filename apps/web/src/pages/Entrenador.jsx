@@ -3,6 +3,7 @@ import Alumnos from '../components/Alumnos.jsx';
 import DatosAgrupacion from '../components/DatosAgrupacion.jsx';
 import Ejercicios from '../components/Ejercicios.jsx';
 import Plantillas from '../components/Plantillas.jsx';
+import Profesores from '../components/Profesores.jsx';
 import SalirDeAgrupacion from '../components/SalirDeAgrupacion.jsx';
 import Seguimiento from '../components/Seguimiento.jsx';
 import Solicitudes from '../components/Solicitudes.jsx';
@@ -23,6 +24,7 @@ export default function Entrenador() {
     ['archivados', 'Archivados'],
     ['plantillas', 'Plantillas'],
     ['ejercicios', 'Ejercicios'],
+    ['profesores', 'Profesores'],
     ...(esDueno ? [['solicitudes', 'Solicitudes']] : []),
   ];
 
@@ -57,7 +59,7 @@ export default function Entrenador() {
         </div>
 
         <main key={`${tab}-${reinicio}`} className="rounded-[22px] border border-tinta bg-white p-6">
-          {tab === 'solicitudes' ? <Solicitudes /> : tab === 'ejercicios' ? <Ejercicios /> : tab === 'plantillas' ? <Plantillas /> : tab === 'seguimiento' ? <Seguimiento /> : <Alumnos vista={tab} />}
+          {tab === 'solicitudes' ? <Solicitudes /> : tab === 'profesores' ? <Profesores /> : tab === 'ejercicios' ? <Ejercicios /> : tab === 'plantillas' ? <Plantillas /> : tab === 'seguimiento' ? <Seguimiento /> : <Alumnos vista={tab} />}
         </main>
 
         <SalirDeAgrupacion />
