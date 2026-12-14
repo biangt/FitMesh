@@ -69,6 +69,8 @@ async function listarParaSuperadmin() {
          (SELECT COUNT(*) FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
             LEFT JOIN alumnos al ON al.usuario_id = u.id
             WHERE m.agrupacion_id = a.id AND m.estado = 'activa' AND u.rol = 'atleta' AND al.archivado_en IS NULL) AS alumnos_activos,
+         (SELECT COUNT(*) FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
+            WHERE m.agrupacion_id = a.id AND m.estado = 'activa' AND u.rol = 'entrenador') AS profesores_activos,
          (SELECT COALESCE(SUM(c.cantidad), 0) FROM cupos_extra c
             WHERE c.agrupacion_id = a.id
               AND hoy() BETWEEN c.vigente_desde AND c.vigente_hasta) AS cupos_extra,

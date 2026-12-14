@@ -12,12 +12,19 @@ exports.reclamarDueno = manejar(async (req, res) => {
   await service.reclamarDueno(req.user.id, req.body?.codigo);
   res.status(201).json({ usuario: await usuarios.buscarPorId(req.user.id) });
 });
+exports.salir = manejar(async (req, res) => {
+  await service.salir(req.user);
+  res.json({ usuario: await usuarios.buscarPorId(req.user.id) });
+});
 exports.cancelar = manejar(async (req, res) => {
   await service.cancelar(req.user.id);
   res.json({ usuario: await usuarios.buscarPorId(req.user.id) });
 });
 exports.pendientes = manejar(async (req, res) => {
   res.json({ solicitudes: await service.listarPendientes(req.user.id) });
+});
+exports.miAgrupacion = manejar(async (req, res) => {
+  res.json({ agrupacion: await service.resumenDeMiAgrupacion(req.user.id) });
 });
 exports.aprobar = manejar(async (req, res) => {
   await service.resolver(req.user.id, Number(req.params.id), 'aprobar', { asignarmela: !!req.body?.asignarmela });

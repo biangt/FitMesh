@@ -56,7 +56,7 @@ export default function AgrupacionCard({ a, planes, alCambiar }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-bold text-violeta">{a.nombre}{a.localidad && <span className="font-normal text-gris"> · {a.localidad}</span>}</h3>
-          <p className="text-xs text-gris">Dueño: {a.dueno || `sin canjear (${a.duenoEmail || 'sin email'})`}</p>
+          <p className="text-xs text-gris">Dueño: {a.dueno || `sin canjear (${a.duenoEmail || 'sin email'})`} · {a.profesoresActivos} {a.profesoresActivos === 1 ? 'profesor' : 'profesores'}</p>
         </div>
         <span className={`rounded-full px-3 py-0.5 text-xs font-semibold ${color}`}>{etiqueta}</span>
       </div>

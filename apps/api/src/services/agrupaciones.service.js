@@ -99,6 +99,7 @@ async function listar() {
     extrasMensual: redondear(fila.extras_mensual),
     totalMensual: redondear(fila.plan_precio + fila.extras_mensual),
     alumnosActivos: fila.alumnos_activos,
+    profesoresActivos: fila.profesores_activos,
     estado: estadoEfectivo(fila),
     estadoManual: fila.estado,
     venceEl: fila.vence_el,

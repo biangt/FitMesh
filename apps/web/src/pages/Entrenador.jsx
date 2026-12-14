@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import Alumnos from '../components/Alumnos.jsx';
+import DatosAgrupacion from '../components/DatosAgrupacion.jsx';
 import Ejercicios from '../components/Ejercicios.jsx';
 import Plantillas from '../components/Plantillas.jsx';
+import SalirDeAgrupacion from '../components/SalirDeAgrupacion.jsx';
 import Seguimiento from '../components/Seguimiento.jsx';
 import Solicitudes from '../components/Solicitudes.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -41,6 +43,8 @@ export default function Entrenador() {
           </p>
         )}
 
+        <DatosAgrupacion />
+
         {/* En el celu las 6 pestañas no entran: la barra se desliza de costado y cada pestaña mantiene su texto en una sola línea */}
         <div className="flex gap-1 p-1 rounded-full bg-lav-suave overflow-x-auto sin-barra">
           {pestanas.map(([clave, texto]) => (
@@ -55,6 +59,8 @@ export default function Entrenador() {
         <main key={`${tab}-${reinicio}`} className="rounded-[22px] border border-tinta bg-white p-6">
           {tab === 'solicitudes' ? <Solicitudes /> : tab === 'ejercicios' ? <Ejercicios /> : tab === 'plantillas' ? <Plantillas /> : tab === 'seguimiento' ? <Seguimiento /> : <Alumnos vista={tab} />}
         </main>
+
+        <SalirDeAgrupacion />
       </div>
     </div>
   );
