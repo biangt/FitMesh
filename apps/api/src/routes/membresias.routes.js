@@ -10,7 +10,9 @@ router.use(requireAuth);
 router.post('/solicitar', requireRole('entrenador', 'atleta'), c.solicitar);
 router.post('/dueno', requireRole('entrenador'), c.reclamarDueno); // usar el código de dueño desde una cuenta ya creada
 router.delete('/mia', c.cancelar);
+router.post('/salir', requireRole('entrenador', 'atleta'), c.salir); // dejar la agrupación (la persona dueña no puede)
 router.get('/pendientes', requireRole('entrenador'), c.pendientes);
+router.get('/mi-agrupacion', requireRole('entrenador'), c.miAgrupacion); // código de invitación y cantidad de profesores
 router.post('/:id/aprobar', requireRole('entrenador'), c.aprobar);
 router.post('/:id/rechazar', requireRole('entrenador'), c.rechazar);
 

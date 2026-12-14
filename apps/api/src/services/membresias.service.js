@@ -106,4 +106,36 @@ async function resolver(usuarioId, solicitudId, accion, { asignarmela } = {}) {
   if (esAlumno && asignarmela) await notificar.alumnoAsignado(solicitud.usuario_id, usuarioId);
 }
 
-module.exports = { solicitar, cancelar, reclamarDueno, listarPendientes, resolver };
+// Datos de la agrupación para el profesor: el código con el que se suman alumnos y profes,
+// y cuántas personas hay hoy. Se lee la membresía de la base (no del token).
+async function resumenDeMiAgrupacion(usuarioId) {
+  const m = await membresias.buscarVigentePorUsuario(usuarioId);
+  if (!m || m.estado !== 'activa') {
+    throw httpError(403, 'Todavía no sos parte de una agrupación');
+  }
+  const fila = await agrupaciones.buscarPorId(m.agrupacionId);
+  return {
+    nombre: fila.nombre,
+    codigoInvitacion: fila.codigo_invitacion,
+    profesores: await membresias.contarProfesoresActivos(m.agrupacionId),
+    alumnos: await membresias.contarAlumnosActivos(m.agrupacionId),
+    esDueno: m.esDueno,
+  };
+}
+
+// Un alumno o un profesor deja la agrupación por su cuenta. La persona dueña no puede:
+// primero tiene que traspasar la titularidad a otro profesor (si no, la agrupación quedaría sin quien apruebe solicitudes).
+async function salir(usuario) {
+  const m = await membresias.buscarVigentePorUsuario(usuario.id); // se lee de la base, no del token
+  if (!m || m.estado !== 'activa') throw httpError(409, 'No sos parte de ninguna agrupación');
+  if (m.esDueno) {
+    throw httpError(403, 'La persona dueña no puede dejar la agrupación. Primero hay que traspasar la titularidad a otro profesor.');
+  }
+  const persona = await usuarios.buscarPorId(usuario.id); // el token no trae el nombre: lo leemos de la base
+  const sinProfe = await membresias.darDeBaja(persona.id, m.agrupacionId, persona.rol);
+  if (!sinProfe) throw httpError(409, 'Tu membresía ya no estaba activa. Actualizamos tu pantalla.');
+  for (const alumnoId of sinProfe) await notificar.alumnoDesvinculado(alumnoId, persona.id);
+  await notificar.miembroSeFue(persona, m.agrupacionId);
+}
+
+module.exports = { solicitar, cancelar, reclamarDueno, listarPendientes, resolver, resumenDeMiAgrupacion, salir };

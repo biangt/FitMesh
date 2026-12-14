@@ -95,6 +95,23 @@ const alumnoDesvinculado = segura(async (alumnoId, entrenadorId) => {
   });
 });
 
+// Aviso a la persona dueña: alguien dejó la agrupación por su cuenta
+const miembroSeFue = segura(async (persona, agrupacionId) => {
+  const d = await mails.dueno(agrupacionId);
+  const a = await mails.agrupacion(agrupacionId);
+  if (!d || !a) return;
+  const esProfe = persona.rol === 'entrenador';
+  await enviar({
+    para: d.email, tipo: 'miembro_baja', asunto: `${persona.nombre} dejó ${a.nombre}`, titulo: 'Alguien dejó la agrupación',
+    parrafos: [
+      hola(d.nombre),
+      `${persona.nombre} (${esProfe ? 'profesor/a' : 'alumno/a'}) dejó ${a.nombre} por su cuenta.`,
+      esProfe ? 'Sus alumnos quedaron sin asignar: podés repartirlos desde la pestaña "Sin asignar".' : 'Su lugar quedó libre para otra persona.',
+    ],
+    boton: entrar,
+  });
+});
+
 const cuotaVencida = segura(async (alumnoId) => {
   const u = await mails.usuario(alumnoId);
   if (!u) return;
@@ -202,4 +219,4 @@ const contrasenaCambiada = segura(async (usuario) => {
 
 module.exports = {
   recuperarContrasena, contrasenaCambiada,
-  cuentaCreada, vencimientoProximo, enGracia, planPorTerminar, cupoAlcanzado, nuevaSolicitud, solicitudResuelta, agrupacionCreada, planAsignado, planTerminado, alumnoAsignado, alumnoDesvinculado, cuotaVencida, estadoAgrupacion };
+  cuentaCreada, vencimientoProximo, enGracia, planPorTerminar, cupoAlcanzado, nuevaSolicitud, solicitudResuelta, agrupacionCreada, planAsignado, planTerminado, alumnoAsignado, alumnoDesvinculado, miembroSeFue, cuotaVencida, estadoAgrupacion };

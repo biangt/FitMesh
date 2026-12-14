@@ -6,10 +6,11 @@
 //  - Páginas (la app de React): "primero internet, si falla lo guardado", así siempre abre la versión nueva si hay señal.
 //  - Datos del alumno (/api/mi/...): "primero internet (con tope de 5 s), si falla lo último que se vio" -> modo sin conexión de solo lectura.
 //  - Cualquier otro pedido (login, guardar, panel del profe...) pasa directo a internet y NO se guarda.
-const VERSION = 'v1'; // subir el número fuerza a todos los celulares a renovar lo guardado
+const VERSION = 'v2'; // subir el número fuerza a todos los celulares a renovar lo guardado
 const CACHE_APP = `fitmesh-app-${VERSION}`;
 const CACHE_DATOS = `fitmesh-datos-${VERSION}`;
 const ESPERA_RED_MS = 5000;
+const ESPERA_PAGINA_MS = 4000; // si el servidor tarda más (Render gratis dormido), abrimos la app guardada
 
 // --- Instalación: guardamos la "cáscara" de la app para poder abrirla sin conexión ---
 self.addEventListener('install', (evento) => {
@@ -69,12 +70,24 @@ async function primeroGuardado(pedido) {
   return respuesta;
 }
 
+// Al abrir la app: si el servidor responde rápido y es nuestra página, se usa esa (siempre la versión nueva).
+// Si tarda (Render gratis se "duerme" y tarda ~1 min en despertar) o contesta con OTRA página
+// (la pantalla de carga de Render), se abre la copia guardada de FitMesh y se ve nuestra propia pantalla.
 async function paginaConRespaldo(pedido) {
+  const guardada = await caches.match('/');
+  const red = fetch(pedido);
+  red.catch(() => {}); // si pierde la carrera y falla después, que no quede un error suelto
   try {
-    return await fetch(pedido);
+    if (!guardada) return await red; // primera vez en este celular: no hay copia, se espera a internet
+    const respuesta = await Promise.race([
+      red,
+      new Promise((_, rechazar) => setTimeout(() => rechazar(new Error('lento')), ESPERA_PAGINA_MS)),
+    ]);
+    const esLaApp = respuesta.ok && (await respuesta.clone().text()).includes('id="root"');
+    return esLaApp ? respuesta : guardada;
   } catch {
-    // Sin conexión: React se abre desde la copia guardada y él mismo muestra la pantalla que corresponde.
-    return (await caches.match('/')) || Response.error();
+    // Sin conexión o servidor muy lento: React se abre desde la copia guardada
+    return guardada || Response.error();
   }
 }
 

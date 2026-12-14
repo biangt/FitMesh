@@ -5,6 +5,7 @@ import Historial from '../components/Historial.jsx';
 import InstalarApp from '../components/InstalarApp.jsx';
 import MiPlan from '../components/MiPlan.jsx';
 import MisDatos from '../components/MisDatos.jsx';
+import SalirDeAgrupacion from '../components/SalirDeAgrupacion.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const PESTANAS = [['plan', 'Mi plan'], ['historial', 'Historial'], ['datos', 'Mis datos']];
@@ -49,6 +50,8 @@ export default function Atleta() {
           {tab === 'historial' && <Historial />}
           {tab === 'datos' && <MisDatos />}
         </main>
+
+        <SalirDeAgrupacion />
       </div>
     </div>
   );

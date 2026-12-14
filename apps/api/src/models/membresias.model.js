@@ -104,6 +104,17 @@ async function contarAlumnosActivos(agrupacionId) {
   return fila.n;
 }
 
+// Profesores con membresía activa (incluye a la persona dueña, que también es profesor)
+async function contarProfesoresActivos(agrupacionId) {
+  const fila = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM membresias m JOIN usuarios u ON u.id = m.usuario_id
+       WHERE m.agrupacion_id = ? AND m.estado = 'activa' AND u.rol = 'entrenador'`
+    )
+    .get(agrupacionId);
+  return fila.n;
+}
+
 // Plan + cupos extra vigentes
 async function limiteDeAlumnos(agrupacionId) {
   const fila = await db
@@ -149,7 +160,42 @@ async function aprobar(id, resueltaPor, { usuarioId, esAlumno, entrenadorId }) {
   })();
 }
 
+// Salir de la agrupación por decisión propia (nunca la persona dueña). Todo junto o nada.
+// La membresía queda como historial con estado 'baja' y se limpia lo que quedaría colgado:
+//  - alumno: sin profe, desarchivado y con sus planes vivos cancelados (así nada de esta agrupación le aparece si entra a otra);
+//  - profesor: sus alumnos vuelven a "Sin asignar".
+// Devuelve null si la membresía ya no estaba activa, o la lista de alumnos que quedaron sin profe (para avisarles).
+async function darDeBaja(usuarioId, agrupacionId, rol) {
+  return db.transaction(async () => {
+    const baja = await db
+      .prepare(
+        `UPDATE membresias SET estado = 'baja', resuelta_en = ahora()
+         WHERE usuario_id = ? AND agrupacion_id = ? AND estado = 'activa' AND es_dueno = 0`
+      )
+      .run(usuarioId, agrupacionId);
+    if (baja.changes !== 1) return null;
+
+    const avisar = [];
+    if (rol === 'atleta') {
+      await db.prepare('UPDATE historial_entrenador SET hasta = ahora() WHERE alumno_id = ? AND hasta IS NULL').run(usuarioId);
+      await db.prepare('UPDATE alumnos SET entrenador_id = NULL, archivado_en = NULL, archivado_por = NULL WHERE usuario_id = ?').run(usuarioId);
+      await db
+        .prepare(`UPDATE planes SET estado = 'cancelado' WHERE alumno_id = ? AND es_plantilla = 0 AND estado IN ('borrador', 'activo')`)
+        .run(usuarioId);
+    } else {
+      const suyos = await db.prepare('SELECT usuario_id, archivado_en FROM alumnos WHERE entrenador_id = ?').all(usuarioId);
+      for (const a of suyos) {
+        await db.prepare('UPDATE historial_entrenador SET hasta = ahora() WHERE alumno_id = ? AND hasta IS NULL').run(a.usuario_id);
+        await db.prepare('UPDATE alumnos SET entrenador_id = NULL WHERE usuario_id = ?').run(a.usuario_id);
+        await db.prepare('INSERT INTO historial_entrenador (alumno_id, entrenador_id) VALUES (?, NULL)').run(a.usuario_id);
+        if (!a.archivado_en) avisar.push(a.usuario_id); // a los archivados no hace falta mandarles mail
+      }
+    }
+    return avisar;
+  })();
+}
+
 module.exports = {
-  buscarVigentePorUsuario, crearPendiente, cancelarPendiente, reclamarComoDueno, listarPendientes,
-  buscarPorId, contarAlumnosActivos, limiteDeAlumnos, rechazar, aprobar,
+  buscarVigentePorUsuario, darDeBaja, crearPendiente, cancelarPendiente, reclamarComoDueno, listarPendientes,
+  buscarPorId, contarAlumnosActivos, contarProfesoresActivos, limiteDeAlumnos, rechazar, aprobar,
 };
