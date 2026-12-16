@@ -1,3 +1,5 @@
+/** @fileoverview Pantalla de espera mientras la solicitud está pendiente. */
+
 import { useState } from 'react';
 import { useActualizarCada } from '../utils/useActualizarCada.js';
 import { useNavigate } from 'react-router-dom';
@@ -5,11 +7,13 @@ import PantallaBase from '../components/PantallaBase.jsx';
 import { destinoPara, useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
+/** @returns {JSX.Element} */
 export default function SolicitudPendiente() {
   const { usuario, refrescar, actualizarUsuario } = useAuth();
   const navigate = useNavigate();
   const [mensaje, setMensaje] = useState('');
 
+  /** Consulta a mano si ya resolvieron la solicitud. */
   async function actualizar() {
     const nuevo = await refrescar();
     if (nuevo.membresia?.estado === 'pendiente') setMensaje('Todavía está pendiente.');
@@ -24,6 +28,7 @@ export default function SolicitudPendiente() {
     } catch { /* sin señal: lo reintenta en la próxima vuelta */ }
   }, 10000);
 
+  /** Cancela la solicitud de ingreso. */
   async function cancelar() {
     setMensaje('');
     try {

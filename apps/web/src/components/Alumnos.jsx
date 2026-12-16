@@ -1,3 +1,5 @@
+/** @fileoverview Lista de alumnos del profe según la vista elegida. */
+
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
@@ -7,7 +9,12 @@ import { useConfirmar } from './Confirmar.jsx';
 import FichaAlumno from './FichaAlumno.jsx';
 import PlanAlumno from './PlanAlumno.jsx';
 
-// Lista de alumnos. vista="mios" (los del profesor), "sin-asignar" (panel general) o "archivados".
+/**
+ * Lista de alumnos. vista="mios" (los del profesor), "sin-asignar" (panel general) o "archivados".
+ * @param {object} props
+ * @param {'mios'|'sin-asignar'|'archivados'} props.vista
+ * @returns {?JSX.Element}
+ */
 export default function Alumnos({ vista }) {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
@@ -16,6 +23,7 @@ export default function Alumnos({ vista }) {
   const [conFicha, setConFicha] = useState(null); // alumno cuya ficha se está viendo
   const [confirmar, dialogo] = useConfirmar();
 
+  /** Pide la lista de alumnos a la API. */
   const cargar = useCallback(async () => {
     try {
       setLista((await api(`/alumnos?vista=${vista}`)).alumnos);
@@ -26,6 +34,12 @@ export default function Alumnos({ vista }) {
 
   useEffect(() => { setLista(null); cargar(); }, [cargar]);
 
+  /**
+   * Ejecuta una acción sobre un alumno y recarga la lista.
+   * @param {number} id
+   * @param {string} ruta
+   * @param {object} [body]
+   */
   async function accion(id, ruta, body) {
     setError('');
     try {
@@ -37,6 +51,10 @@ export default function Alumnos({ vista }) {
     }
   }
 
+  /**
+   * Pide confirmación antes de archivar.
+   * @param {object} a - Alumno.
+   */
   async function archivar(a) {
     const ok = await confirmar({
       titulo: `¿Archivar a ${a.nombre}?`,

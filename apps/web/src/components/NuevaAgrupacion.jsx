@@ -1,17 +1,28 @@
+/** @fileoverview Formulario de alta de una agrupación. */
+
 import { useState } from 'react';
 import { api } from '../services/api.js';
 import { estiloBoton } from './AuthLayout.jsx';
 
+/** Clases de los campos del formulario. */
 const campo = 'w-full rounded-full border border-lavanda bg-lav-clara px-4 py-2.5 outline-none focus:border-violeta';
 
-// Alta de una agrupación para un cliente que todavía no se registró.
-// Al crearla se muestran los dos códigos (arriba, fuera del formulario): el del dueño (un solo uso) y el de invitación.
+/**
+ * Alta de una agrupación para un cliente que todavía no se registró.
+ * Al crearla se muestran los dos códigos (arriba, fuera del formulario): el del dueño (un solo uso) y el de invitación.
+ * @param {object} props
+ * @param {object[]} props.planes
+ * @param {function(): void} props.alCrear
+ * @returns {JSX.Element}
+ */
 export default function NuevaAgrupacion({ planes, alCrear }) {
   const [f, setF] = useState({ nombre: '', localidad: '', duenoEmail: '', planId: '', venceEl: '' });
   const [error, setError] = useState('');
   const [creada, setCreada] = useState(null);
+  /** Devuelve el onChange de un campo del formulario. */
   const poner = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
+  /** @param {React.FormEvent} e */
   async function enviar(e) {
     e.preventDefault();
     setError('');

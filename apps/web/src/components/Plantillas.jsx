@@ -1,3 +1,5 @@
+/** @fileoverview Listado y creación de plantillas. */
+
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
@@ -6,7 +8,10 @@ import Buscador, { SinResultados } from './Buscador.jsx';
 import { useConfirmar } from './Confirmar.jsx';
 import PlantillaEditor from './PlantillaEditor.jsx';
 
-// Lista de plantillas de la agrupación; al elegir una se abre el editor.
+/**
+ * Lista de plantillas de la agrupación; al elegir una se abre el editor.
+ * @returns {?JSX.Element}
+ */
 export default function Plantillas() {
   const [lista, setLista] = useState(null);
   const [abierta, setAbierta] = useState(null);
@@ -15,6 +20,7 @@ export default function Plantillas() {
   const [confirmar, dialogo] = useConfirmar();
   const [q, setQ] = useState('');
 
+  /** Pide las plantillas a la API. */
   const cargar = useCallback(async () => {
     try {
       setLista((await api('/plantillas')).plantillas);
@@ -25,6 +31,7 @@ export default function Plantillas() {
 
   useEffect(() => { cargar(); }, [cargar]);
 
+  /** @param {React.FormEvent} e */
   async function crear(e) {
     e.preventDefault();
     setError('');
@@ -37,6 +44,10 @@ export default function Plantillas() {
     }
   }
 
+  /**
+   * Pide confirmación y borra la plantilla.
+   * @param {object} p - Plantilla.
+   */
   async function eliminar(p) {
     if (!await confirmar({ titulo: `¿Eliminar la plantilla "${p.nombre}"?`, texto: 'Los planes ya asignados no se borran.', boton: 'Eliminar', peligro: true })) return;
     try {

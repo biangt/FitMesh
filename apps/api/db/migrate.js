@@ -1,9 +1,13 @@
-// Aplica las migraciones pendientes (db/migrations/*.sql, en orden) a la base PostgreSQL de DATABASE_URL.
-// Cada migración corre en una transacción y se anota en la tabla _migraciones: correrlo dos veces no rompe nada.
+/**
+ * @fileoverview Aplica las migraciones pendientes (db/migrations/*.sql, en orden) a la base PostgreSQL de DATABASE_URL.
+ * Cada migración corre en una transacción y se anota en la tabla _migraciones: correrlo dos veces no rompe nada.
+ */
+
 const fs = require('fs');
 const path = require('path');
 const db = require('../src/config/db');
 
+/** Crea la tabla _migraciones si falta y aplica, en orden, los .sql que todavía no corrieron. */
 (async () => {
   await db.exec(`CREATE TABLE IF NOT EXISTS _migraciones (
     nombre TEXT PRIMARY KEY,

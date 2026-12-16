@@ -1,5 +1,8 @@
+/** @fileoverview Lee las variables de entorno (.env), valida las obligatorias en producción y exporta la configuración. */
+
 require('dotenv').config();
 
+/** @type {boolean} */
 const enProduccion = process.env.NODE_ENV === 'production';
 
 // En producción NO se arranca con un secreto de ejemplo: cualquiera podría falsificar sesiones.
@@ -23,6 +26,7 @@ if (process.env.MAIL_MODE === 'brevo' && !process.env.BREVO_API_KEY) {
   console.warn('AVISO: MAIL_MODE=brevo pero falta BREVO_API_KEY; los mails van a fallar.');
 }
 
+/** Configuración de toda la API, con valores por defecto para desarrollo. */
 module.exports = {
   enProduccion,
   // Carpeta con la web compilada (apps/web/dist). Si existe, la API la sirve (modo "todo junto")

@@ -1,10 +1,12 @@
-// Capa "route": alumnos de la agrupación, vistos por el profesor.
+/** @fileoverview Capa "route": alumnos de la agrupación, vistos por el profesor. */
+
 const { Router } = require('express');
 const c = require('../controllers/alumnos.controller');
 const { requireAuth } = require('../middlewares/auth');
 const { requireAgrupacionActiva } = require('../middlewares/agrupacionActiva');
 const { requireRole } = require('../middlewares/roles');
 
+/** @type {import('express').Router} */
 const router = Router();
 router.use(requireAuth, requireRole('entrenador'), requireAgrupacionActiva);
 

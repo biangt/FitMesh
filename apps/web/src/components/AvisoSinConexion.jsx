@@ -1,6 +1,13 @@
+/** @fileoverview Aviso que aparece cuando no hay internet. */
+
 import { useEffect, useState } from 'react';
 
-// Franja que aparece cuando el celular pierde internet. La app sigue mostrando lo último que se vio.
+/**
+ * Franja que aparece cuando el celular pierde internet. La app sigue mostrando lo último que se vio.
+ * @param {object} props
+ * @param {boolean} [props.corto=false] - Usa el texto corto (login y registro).
+ * @returns {?JSX.Element}
+ */
 export default function AvisoSinConexion({ corto = false }) {
   const [online, setOnline] = useState(() => navigator.onLine);
   useEffect(() => {

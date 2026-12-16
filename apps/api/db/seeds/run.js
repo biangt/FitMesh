@@ -1,11 +1,15 @@
-// Datos de prueba. Contraseña de TODOS los usuarios de prueba: "test1234"
-// Se corre sobre una base recién migrada (si lo corrés dos veces, falla por emails repetidos).
-// SOLO para desarrollo: en producción no se corre el seed.
+/**
+ * @fileoverview Datos de prueba. Contraseña de TODOS los usuarios de prueba: "test1234"
+ * Se corre sobre una base recién migrada (si lo corrés dos veces, falla por emails repetidos).
+ * SOLO para desarrollo: en producción no se corre el seed.
+ */
+
 const bcrypt = require('bcryptjs');
 const db = require('../../src/config/db');
 
 const hash = bcrypt.hashSync('test1234', 10);
 
+/** Carga todos los datos de prueba en una sola transacción. */
 db.transaction(async () => {
   // --- Planes de suscripción: ya los crea la migración (son datos de referencia, también para producción) ---
   const planDe = db.prepare('SELECT id FROM planes_suscripcion WHERE max_alumnos = ?');

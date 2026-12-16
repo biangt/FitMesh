@@ -1,5 +1,17 @@
-// Cuadro de dato para los tableros: título chico, valor grande, línea de apoyo y (opcional) barra de progreso.
-// resaltar = cuadro oscuro para el dato principal. barra = número de 0 a 1 (0,8 = 80%).
+/**
+ * @fileoverview Cuadro de dato para los tableros: título chico, valor grande, línea de apoyo y (opcional) barra de progreso.
+ * resaltar = cuadro oscuro para el dato principal. barra = número de 0 a 1 (0,8 = 80%).
+ */
+
+/**
+ * @param {object} props
+ * @param {string} props.titulo
+ * @param {React.ReactNode} props.valor
+ * @param {string} [props.sub]
+ * @param {boolean} [props.resaltar=false]
+ * @param {?number} [props.barra=null]
+ * @returns {JSX.Element}
+ */
 export default function Kpi({ titulo, valor, sub, resaltar = false, barra = null }) {
   const color = barra === null ? '' : barra >= 1 ? 'bg-naranja' : barra >= 0.8 ? 'bg-durazno' : 'bg-verde';
   return (

@@ -1,6 +1,12 @@
-// Capa "model": SQL de las plantillas de plan (planes con es_plantilla = 1) y su contenido.
+/** @fileoverview Capa "model": SQL de las plantillas de plan (planes con es_plantilla = 1) y su contenido. */
+
 const db = require('../config/db');
 
+/**
+ * Plantillas de la agrupación con su creador y cuántas veces se usaron.
+ * @param {number} agrupacionId
+ * @returns {Promise<object[]>}
+ */
 async function listar(agrupacionId) {
   return db
     .prepare(
@@ -13,12 +19,23 @@ async function listar(agrupacionId) {
     .all(agrupacionId);
 }
 
+/**
+ * Una plantilla de la agrupación.
+ * @param {number} id
+ * @param {number} agrupacionId
+ * @returns {Promise<object|undefined>}
+ */
 async function buscar(id, agrupacionId) {
   return db
     .prepare('SELECT * FROM planes WHERE id = ? AND agrupacion_id = ? AND es_plantilla = 1')
     .get(id, agrupacionId);
 }
 
+/**
+ * Crea una plantilla vacía.
+ * @param {{agrupacionId: number, creadoPor: number, nombre: string}} datos
+ * @returns {Promise<number>}
+ */
 async function crear({ agrupacionId, creadoPor, nombre }) {
   const r = await db
     .prepare('INSERT INTO planes (agrupacion_id, creado_por, nombre, es_plantilla) VALUES (?, ?, ?, 1)')
@@ -26,7 +43,11 @@ async function crear({ agrupacionId, creadoPor, nombre }) {
   return r.lastInsertRowid;
 }
 
-// Días y bloques del plan, ya ordenados
+/**
+ * Días y bloques del plan, ya ordenados
+ * @param {number} planId
+ * @returns {Promise<{dias: object[], bloques: object[]}>}
+ */
 async function leerContenido(planId) {
   const dias = await db
     .prepare('SELECT id, semana, dia, titulo, es_descanso FROM plan_sesiones WHERE plan_id = ? ORDER BY semana, dia')
@@ -44,7 +65,12 @@ async function leerContenido(planId) {
   return { dias, bloques };
 }
 
-// Cuántos de estos ejercicios pertenecen a la agrupación (para no aceptar ids de otra)
+/**
+ * Cuántos de estos ejercicios pertenecen a la agrupación (para no aceptar ids de otra)
+ * @param {number} agrupacionId
+ * @param {number[]} ids
+ * @returns {Promise<number>}
+ */
 async function contarEjerciciosDe(agrupacionId, ids) {
   if (!ids.length) return 0;
   const marcas = ids.map(() => '?').join(',');
@@ -54,9 +80,13 @@ async function contarEjerciciosDe(agrupacionId, ids) {
   return fila.n;
 }
 
-// Guarda todo el contenido de una vez (o todo, o nada).
-// Los días se reconocen por (semana, dia): si el día ya existía se actualiza y conserva su seguimiento
-// (sesiones_realizadas); los bloques de cada día sí se reescriben completos.
+/**
+ * Guarda todo el contenido de una vez (o todo, o nada).
+ * Los días se reconocen por (semana, dia): si el día ya existía se actualiza y conserva su seguimiento
+ * (sesiones_realizadas); los bloques de cada día sí se reescriben completos.
+ * @param {number} planId
+ * @param {{nombre: string, indicaciones: ?string, dias: object[]}} contenido
+ */
 async function reemplazarContenido(planId, { nombre, indicaciones, dias }) {
   await db.transaction(async () => {
     await db.prepare('UPDATE planes SET nombre = ?, indicaciones = ? WHERE id = ?').run(nombre, indicaciones, planId);
@@ -91,11 +121,21 @@ async function reemplazarContenido(planId, { nombre, indicaciones, dias }) {
 
 // ---- Planes de alumno (copias de una plantilla) ----
 
+/**
+ * Un plan de alumno de la agrupación.
+ * @param {number} id
+ * @param {number} agrupacionId
+ * @returns {Promise<object|undefined>}
+ */
 async function buscarPlan(id, agrupacionId) {
   return db.prepare('SELECT * FROM planes WHERE id = ? AND agrupacion_id = ? AND es_plantilla = 0').get(id, agrupacionId);
 }
 
-// Todos los planes de un alumno que siguen "vivos" (borradores y asignados), del más nuevo al más viejo
+/**
+ * Todos los planes de un alumno que siguen "vivos" (borradores y asignados), del más nuevo al más viejo
+ * @param {number} alumnoId
+ * @returns {Promise<object[]>}
+ */
 async function listarPlanesDeAlumno(alumnoId) {
   return db
     .prepare(
@@ -105,7 +145,14 @@ async function listarPlanesDeAlumno(alumnoId) {
     .all(alumnoId);
 }
 
-// Plan asignado (activo) del alumno cuyas fechas se cruzan con [inicio, fin]
+/**
+ * Plan asignado (activo) del alumno cuyas fechas se cruzan con [inicio, fin]
+ * @param {number} alumnoId
+ * @param {string} inicio
+ * @param {string} fin
+ * @param {number} excluirId - Plan que no se tiene en cuenta.
+ * @returns {Promise<object|undefined>}
+ */
 async function buscarSuperpuesto(alumnoId, inicio, fin, excluirId) {
   return db
     .prepare(
@@ -116,7 +163,13 @@ async function buscarSuperpuesto(alumnoId, inicio, fin, excluirId) {
     .get(alumnoId, excluirId, fin, inicio);
 }
 
-// Copia la plantilla (días y bloques) como plan individual en borrador
+/**
+ * Copia la plantilla (días y bloques) como plan individual en borrador
+ * @param {object} plantilla
+ * @param {number} alumnoId
+ * @param {number} creadoPor
+ * @returns {Promise<number>} Id del plan nuevo.
+ */
 async function copiarParaAlumno(plantilla, alumnoId, creadoPor) {
   return db.transaction(async () => {
     const creado = await db
@@ -144,19 +197,37 @@ async function copiarParaAlumno(plantilla, alumnoId, creadoPor) {
   })();
 }
 
+/**
+ * Pasa el plan a activo con sus fechas.
+ * @param {number} id
+ * @param {string} fechaInicio
+ * @param {string} fechaFin
+ */
 async function activar(id, fechaInicio, fechaFin) {
   await db.prepare(`UPDATE planes SET estado = 'activo', fecha_inicio = ?, fecha_fin = ? WHERE id = ?`).run(fechaInicio, fechaFin, id);
 }
 
-// Finalizar antes de tiempo: si el plan seguía hasta más adelante, se recorta a hoy para liberar esas fechas
+/**
+ * Finalizar antes de tiempo: si el plan seguía hasta más adelante, se recorta a hoy para liberar esas fechas
+ * @param {number} id
+ * @param {string} hoy
+ */
 async function finalizar(id, hoy) {
   await db.prepare(`UPDATE planes SET estado = 'finalizado', fecha_fin = LEAST(COALESCE(fecha_fin, ?), ?) WHERE id = ?`).run(hoy, hoy, id);
 }
 
+/**
+ * @param {number} id
+ * @param {string} estado
+ */
 async function cambiarEstado(id, estado) {
   await db.prepare('UPDATE planes SET estado = ? WHERE id = ?').run(estado, id);
 }
 
+/**
+ * Borra un plan.
+ * @param {number} id
+ */
 async function eliminar(id) {
   await db.prepare('DELETE FROM planes WHERE id = ?').run(id);
 }

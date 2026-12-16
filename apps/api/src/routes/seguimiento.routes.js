@@ -1,10 +1,12 @@
-// Capa "route": todo lo del alumno sobre sí mismo ("mi plan", "mi historial", "mis datos").
+/** @fileoverview Capa "route": todo lo del alumno sobre sí mismo ("mi plan", "mi historial", "mis datos"). */
+
 const { Router } = require('express');
 const c = require('../controllers/seguimiento.controller');
 const { requireAuth } = require('../middlewares/auth');
 const { requireAgrupacionActiva } = require('../middlewares/agrupacionActiva');
 const { requireRole } = require('../middlewares/roles');
 
+/** @type {import('express').Router} */
 const router = Router();
 router.use(requireAuth, requireRole('atleta'), requireAgrupacionActiva);
 

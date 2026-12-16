@@ -1,13 +1,23 @@
-// Capa "service": revisión diaria que manda los avisos que no dependen de una acción de nadie.
-// Se ejecuta sola al iniciar la API y cada pocas horas. Cada aviso se manda UNA sola vez (tabla avisos_enviados).
+/**
+ * @fileoverview Capa "service": revisión diaria que manda los avisos que no dependen de una acción de nadie.
+ * Se ejecuta sola al iniciar la API y cada pocas horas. Cada aviso se manda UNA sola vez (tabla avisos_enviados).
+ */
+
 const avisos = require('../models/avisos.model');
 const notificar = require('./notificaciones.service');
 const { estadoEfectivo } = require('../utils/estadoAgrupacion');
 const { hoy, sumarDias } = require('../utils/fechas');
 
+/** Milisegundos de un día. */
 const MS_DIA = 24 * 60 * 60 * 1000;
+/** Días entre dos fechas AAAA-MM-DD. */
 const diasEntre = (desde, hasta) => Math.round((Date.parse(hasta + 'T00:00:00Z') - Date.parse(desde + 'T00:00:00Z')) / MS_DIA);
 
+/**
+ * Revisa vencimientos, planes por terminar y cupos, y manda los avisos que falten.
+ * @param {string} [h] - Fecha de hoy.
+ * @returns {Promise<object>} Cuántos avisos se mandaron de cada tipo.
+ */
 async function revisar(h = hoy()) {
   const resumen = { vencimiento: 0, gracia: 0, suspendidaPorVencimiento: 0, planPorTerminar: 0, cupo: 0 };
 
@@ -35,8 +45,9 @@ async function revisar(h = hoy()) {
   return resumen;
 }
 
-// Programa la revisión: 15 segundos después de arrancar y luego cada 6 horas
+/** Programa la revisión: 15 segundos después de arrancar y luego cada 6 horas */
 async function iniciarTareas() {
+  /** Revisa los avisos e informa el resultado sin cortar el servidor si falla. */
   const correr = async () => { try { const r = await revisar(); if (Object.values(r).some(Boolean)) console.log('[avisos]', r); } catch (e) { console.error('[avisos]', e.message); } };
   setTimeout(correr, 15 * 1000).unref();
   setInterval(correr, 6 * 60 * 60 * 1000).unref();

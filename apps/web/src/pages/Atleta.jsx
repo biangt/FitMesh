@@ -1,3 +1,5 @@
+/** @fileoverview Pantalla principal del alumno. */
+
 import { useEffect, useState } from 'react';
 import { useActualizarCada } from '../utils/useActualizarCada.js';
 import AvisoSinConexion from '../components/AvisoSinConexion.jsx';
@@ -8,13 +10,21 @@ import MisDatos from '../components/MisDatos.jsx';
 import SalirDeAgrupacion from '../components/SalirDeAgrupacion.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
+/** Pestañas: [clave, texto]. */
 const PESTANAS = [['plan', 'Mi plan'], ['historial', 'Historial'], ['datos', 'Mis datos']];
 
+/**
+ * Panel del alumno: Mi plan, Historial y Mis datos.
+ * @returns {JSX.Element}
+ */
 export default function Atleta() {
   const { usuario, logout, refrescar } = useAuth();
   const [tab, setTab] = useState('plan');
 
-  // Al entrar (y cada tanto) se pone al día: así ve a su profe apenas se lo asignan
+  /**
+   * Actualiza los datos del usuario, ignorando errores.
+   * Al entrar (y cada tanto) se pone al día: así ve a su profe apenas se lo asignan
+   */
   const alDia = () => refrescar().catch(() => {});
   useEffect(() => { alDia(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useActualizarCada(alDia, 60000);

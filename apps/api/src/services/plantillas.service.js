@@ -1,21 +1,38 @@
-// Capa "service": reglas de las plantillas de plan (4 semanas, 1 a 7 días por semana).
+/** @fileoverview Capa "service": reglas de las plantillas de plan (4 semanas, 1 a 7 días por semana). */
+
 const httpError = require('../utils/httpError');
 const plantillas = require('../models/plantillas.model');
 const membresias = require('../models/membresias.model');
 
+/** Unidades válidas para la medida de un ejercicio. */
 const UNIDADES = ['min', 'km', 'm'];
 
+/**
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @returns {Promise<object>} Membresía activa.
+ * @throws {Error} 403
+ */
 async function contexto(usuarioId) {
   const m = await membresias.buscarVigentePorUsuario(usuarioId);
   if (!m || m.estado !== 'activa') throw httpError(403, 'Primero tenés que ser parte de una agrupación');
   return m;
 }
 
-// Todos los profesores de la agrupación ven las plantillas; editan solo quien la creó o el dueño
+/**
+ * Todos los profesores de la agrupación ven las plantillas; editan solo quien la creó o el dueño
+ * @param {object} plantilla
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {object} m - Membresía.
+ * @returns {boolean}
+ */
 function puedeEditar(plantilla, usuarioId, m) {
   return plantilla.creado_por === usuarioId || m.esDueno;
 }
 
+/**
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @returns {Promise<object[]>}
+ */
 async function listar(usuarioId) {
   const m = await contexto(usuarioId);
   return (await plantillas.listar(m.agrupacionId)).map((p) => ({
@@ -24,6 +41,11 @@ async function listar(usuarioId) {
   }));
 }
 
+/**
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {string} nombre
+ * @returns {Promise<number>}
+ */
 async function crear(usuarioId, nombre) {
   const m = await contexto(usuarioId);
   nombre = (nombre || '').trim();
@@ -31,7 +53,11 @@ async function crear(usuarioId, nombre) {
   return await plantillas.crear({ agrupacionId: m.agrupacionId, creadoPor: usuarioId, nombre });
 }
 
-// Arma la estructura completa del plan (4 semanas → días → bloques). La usan plantillas y planes de alumno.
+/**
+ * Arma la estructura completa del plan (4 semanas → días → bloques). La usan plantillas y planes de alumno.
+ * @param {object} plan
+ * @returns {Promise<object>}
+ */
 async function armar(plan) {
   const { dias, bloques } = await plantillas.leerContenido(plan.id);
   const semanas = [1, 2, 3, 4].map((n) => ({
@@ -49,6 +75,11 @@ async function armar(plan) {
   return { id: plan.id, nombre: plan.nombre, indicaciones: plan.indicaciones || '', semanas };
 }
 
+/**
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} id
+ * @returns {Promise<object>}
+ */
 async function obtener(usuarioId, id) {
   const m = await contexto(usuarioId);
   const plan = await plantillas.buscar(id, m.agrupacionId);
@@ -56,10 +87,17 @@ async function obtener(usuarioId, id) {
   return { ...await armar(plan), puedeEditar: puedeEditar(plan, usuarioId, m) };
 }
 
+/** Convierte a número; un campo vacío queda en null. */
 const numeroONull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
+/** Recorta espacios; un texto vacío queda en null. */
 const textoONull = (v) => (String(v ?? '').trim() || null);
 
-// Revisa y limpia lo que mandó el front. Devuelve la lista plana de días lista para guardar.
+/**
+ * Revisa y limpia lo que mandó el front. Devuelve la lista plana de días lista para guardar.
+ * @param {object[]} semanas
+ * @returns {object[]}
+ * @throws {Error} 400
+ */
 function validarSemanas(semanas) {
   if (!Array.isArray(semanas) || semanas.length > 4) throw httpError(400, 'El plan tiene como máximo 4 semanas');
   const dias = [];
@@ -93,7 +131,12 @@ function validarSemanas(semanas) {
   return dias;
 }
 
-// Valida y guarda el contenido de cualquier plan (plantilla o copia de alumno)
+/**
+ * Valida y guarda el contenido de cualquier plan (plantilla o copia de alumno)
+ * @param {object} plan
+ * @param {number} agrupacionId
+ * @param {{nombre: string, indicaciones: string, semanas: object[]}} datos
+ */
 async function guardarContenido(plan, agrupacionId, { nombre, indicaciones, semanas }) {
   nombre = (nombre || '').trim();
   if (!nombre) throw httpError(400, 'La plantilla necesita un nombre');
@@ -106,6 +149,12 @@ async function guardarContenido(plan, agrupacionId, { nombre, indicaciones, sema
   await plantillas.reemplazarContenido(plan.id, { nombre, indicaciones: textoONull(indicaciones), dias });
 }
 
+/**
+ * Guarda una plantilla (solo su creador o el dueño).
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} id
+ * @param {object} datos
+ */
 async function guardar(usuarioId, id, datos) {
   const m = await contexto(usuarioId);
   const plan = await plantillas.buscar(id, m.agrupacionId);
@@ -114,6 +163,10 @@ async function guardar(usuarioId, id, datos) {
   await guardarContenido(plan, m.agrupacionId, datos);
 }
 
+/**
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} id
+ */
 async function eliminar(usuarioId, id) {
   const m = await contexto(usuarioId);
   const plan = await plantillas.buscar(id, m.agrupacionId);

@@ -1,9 +1,11 @@
-// Capa "route": solicitudes de ingreso a una agrupación.
+/** @fileoverview Capa "route": solicitudes de ingreso a una agrupación. */
+
 const { Router } = require('express');
 const c = require('../controllers/membresias.controller');
 const { requireAuth } = require('../middlewares/auth');
 const { requireRole } = require('../middlewares/roles');
 
+/** @type {import('express').Router} */
 const router = Router();
 router.use(requireAuth);
 

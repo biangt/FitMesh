@@ -1,9 +1,15 @@
+/** @fileoverview Lista de profesores de la agrupación. */
+
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 
+/** Elige singular o plural según la cantidad. */
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-// Pestaña "Profesores": todos los profes de la agrupación, con cuántos alumnos tiene cada uno.
+/**
+ * Pestaña "Profesores": todos los profes de la agrupación, con cuántos alumnos tiene cada uno.
+ * @returns {JSX.Element}
+ */
 export default function Profesores() {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');

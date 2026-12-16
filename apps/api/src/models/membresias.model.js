@@ -1,7 +1,13 @@
-// Capa "model": consultas SQL sobre las membresías (a qué agrupación pertenece cada usuario).
+/** @fileoverview Capa "model": consultas SQL sobre las membresías (a qué agrupación pertenece cada usuario). */
+
 const db = require('../config/db');
 const { estadoEfectivo, finDeGracia } = require('../utils/estadoAgrupacion');
 
+/**
+ * Traduce una fila de la base al objeto que usa la aplicación.
+ * @param {object} fila
+ * @returns {object}
+ */
 function aObjeto(fila) {
   const agrupacion = fila.agrupacion_estado === undefined ? null : {
     estado: fila.agrupacion_estado, vence_el: fila.vence_el, dias_gracia: fila.dias_gracia,
@@ -23,7 +29,11 @@ function aObjeto(fila) {
   };
 }
 
-// Devuelve la membresía vigente (pendiente o activa) del usuario, o undefined si no tiene.
+/**
+ * Devuelve la membresía vigente (pendiente o activa) del usuario, o undefined si no tiene.
+ * @param {number} usuarioId
+ * @returns {Promise<object|undefined>}
+ */
 async function buscarVigentePorUsuario(usuarioId) {
   const fila = await db
     .prepare(
@@ -38,6 +48,12 @@ async function buscarVigentePorUsuario(usuarioId) {
   return fila ? aObjeto(fila) : undefined;
 }
 
+/**
+ * Crea una solicitud de ingreso.
+ * @param {number} usuarioId
+ * @param {number} agrupacionId
+ * @returns {Promise<number>} Id de la membresía.
+ */
 async function crearPendiente(usuarioId, agrupacionId) {
   const r = await db
     .prepare(`INSERT INTO membresias (usuario_id, agrupacion_id, estado) VALUES (?, ?, 'pendiente')`)
@@ -45,7 +61,11 @@ async function crearPendiente(usuarioId, agrupacionId) {
   return r.lastInsertRowid;
 }
 
-// Cancela la solicitud pendiente del usuario. Devuelve true si había una.
+/**
+ * Cancela la solicitud pendiente del usuario. Devuelve true si había una.
+ * @param {number} usuarioId
+ * @returns {Promise<boolean>}
+ */
 async function cancelarPendiente(usuarioId) {
   const r = await db
       .prepare(
@@ -56,8 +76,13 @@ async function cancelarPendiente(usuarioId) {
   return r.changes === 1;
 }
 
-// Una persona que ya tiene cuenta usa su código de dueño: se gasta el código y queda como dueña.
-// Si tenía una solicitud pendiente, se cancela. Todo junto o nada; devuelve false si el código ya se usó.
+/**
+ * Una persona que ya tiene cuenta usa su código de dueño: se gasta el código y queda como dueña.
+ * Si tenía una solicitud pendiente, se cancela. Todo junto o nada; devuelve false si el código ya se usó.
+ * @param {number} usuarioId
+ * @param {number} agrupacionId
+ * @returns {Promise<boolean>}
+ */
 async function reclamarComoDueno(usuarioId, agrupacionId) {
   return db.transaction(async () => {
     const gastado = await db
@@ -74,6 +99,11 @@ async function reclamarComoDueno(usuarioId, agrupacionId) {
   })();
 }
 
+/**
+ * Solicitudes pendientes, de la más antigua a la más nueva.
+ * @param {number} agrupacionId
+ * @returns {Promise<object[]>}
+ */
 async function listarPendientes(agrupacionId) {
   return db
     .prepare(
@@ -85,6 +115,11 @@ async function listarPendientes(agrupacionId) {
     .all(agrupacionId);
 }
 
+/**
+ * Membresía por id, con el rol del usuario.
+ * @param {number} id
+ * @returns {Promise<object|undefined>}
+ */
 async function buscarPorId(id) {
   return db
     .prepare(
@@ -93,6 +128,11 @@ async function buscarPorId(id) {
     .get(id);
 }
 
+/**
+ * Alumnos activos y no archivados (los que ocupan cupo).
+ * @param {number} agrupacionId
+ * @returns {Promise<number>}
+ */
 async function contarAlumnosActivos(agrupacionId) {
   const fila = await db
     .prepare(
@@ -104,7 +144,11 @@ async function contarAlumnosActivos(agrupacionId) {
   return fila.n;
 }
 
-// Profesores con membresía activa (incluye a la persona dueña, que también es profesor)
+/**
+ * Profesores con membresía activa (incluye a la persona dueña, que también es profesor)
+ * @param {number} agrupacionId
+ * @returns {Promise<number>}
+ */
 async function contarProfesoresActivos(agrupacionId) {
   const fila = await db
     .prepare(
@@ -115,8 +159,12 @@ async function contarProfesoresActivos(agrupacionId) {
   return fila.n;
 }
 
-// Profesores de la agrupación (incluida la persona dueña) con cuántos alumnos activos tiene asignados cada uno.
-// Solo nombre y cantidad: no se comparte el email ni nada de los alumnos. Los archivados no cuentan.
+/**
+ * Profesores de la agrupación (incluida la persona dueña) con cuántos alumnos activos tiene asignados cada uno.
+ * Solo nombre y cantidad: no se comparte el email ni nada de los alumnos. Los archivados no cuentan.
+ * @param {number} agrupacionId
+ * @returns {Promise<object[]>}
+ */
 async function listarProfesores(agrupacionId) {
   return db
     .prepare(
@@ -131,7 +179,11 @@ async function listarProfesores(agrupacionId) {
     .all(agrupacionId);
 }
 
-// Plan + cupos extra vigentes
+/**
+ * Plan + cupos extra vigentes
+ * @param {number} agrupacionId
+ * @returns {Promise<number>} Máximo de alumnos permitido hoy.
+ */
 async function limiteDeAlumnos(agrupacionId) {
   const fila = await db
     .prepare(
@@ -145,7 +197,12 @@ async function limiteDeAlumnos(agrupacionId) {
   return fila.limite;
 }
 
-// Rechazar: un solo UPDATE
+/**
+ * Rechazar: un solo UPDATE
+ * @param {number} id - Membresía.
+ * @param {number} resueltaPor
+ * @returns {Promise<boolean>}
+ */
 async function rechazar(id, resueltaPor) {
   const r = await db
       .prepare(
@@ -156,7 +213,13 @@ async function rechazar(id, resueltaPor) {
   return r.changes === 1;
 }
 
-// Aprobar: activa la membresía y, si es alumno, crea su ficha (con o sin entrenador). Todo junto o nada.
+/**
+ * Aprobar: activa la membresía y, si es alumno, crea su ficha (con o sin entrenador). Todo junto o nada.
+ * @param {number} id - Membresía.
+ * @param {number} resueltaPor
+ * @param {{usuarioId: number, esAlumno: boolean, entrenadorId: ?number}} datos
+ * @returns {Promise<boolean>} false si ya estaba resuelta.
+ */
 async function aprobar(id, resueltaPor, { usuarioId, esAlumno, entrenadorId }) {
   return db.transaction(async () => {
     const cambio = await db
@@ -176,11 +239,17 @@ async function aprobar(id, resueltaPor, { usuarioId, esAlumno, entrenadorId }) {
   })();
 }
 
-// Salir de la agrupación por decisión propia (nunca la persona dueña). Todo junto o nada.
-// La membresía queda como historial con estado 'baja' y se limpia lo que quedaría colgado:
-//  - alumno: sin profe, desarchivado y con sus planes vivos cancelados (así nada de esta agrupación le aparece si entra a otra);
-//  - profesor: sus alumnos vuelven a "Sin asignar".
-// Devuelve null si la membresía ya no estaba activa, o la lista de alumnos que quedaron sin profe (para avisarles).
+/**
+ * Salir de la agrupación por decisión propia (nunca la persona dueña). Todo junto o nada.
+ * La membresía queda como historial con estado 'baja' y se limpia lo que quedaría colgado:
+ *  - alumno: sin profe, desarchivado y con sus planes vivos cancelados (así nada de esta agrupación le aparece si entra a otra);
+ *  - profesor: sus alumnos vuelven a "Sin asignar".
+ * Devuelve null si la membresía ya no estaba activa, o la lista de alumnos que quedaron sin profe (para avisarles).
+ * @param {number} usuarioId
+ * @param {number} agrupacionId
+ * @param {'atleta'|'entrenador'} rol
+ * @returns {Promise<?number[]>}
+ */
 async function darDeBaja(usuarioId, agrupacionId, rol) {
   return db.transaction(async () => {
     const baja = await db

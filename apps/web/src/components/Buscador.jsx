@@ -1,4 +1,12 @@
-// Caja de búsqueda con lupa y botón para borrar. Es "controlada": el panel guarda el texto y filtra.
+/** @fileoverview Caja de búsqueda con lupa y botón para borrar. Es "controlada": el panel guarda el texto y filtra. */
+
+/**
+ * @param {object} props
+ * @param {string} props.valor
+ * @param {function(string): void} props.alCambiar
+ * @param {string} [props.placeholder]
+ * @returns {JSX.Element}
+ */
 export default function Buscador({ valor, alCambiar, placeholder = 'Buscar…' }) {
   return (
     <div className="relative flex-1 min-w-0">
@@ -15,7 +23,12 @@ export default function Buscador({ valor, alCambiar, placeholder = 'Buscar…' }
   );
 }
 
-// Mensaje cuando la búsqueda no encuentra nada
+/**
+ * Mensaje cuando la búsqueda no encuentra nada
+ * @param {object} props
+ * @param {string} props.consulta
+ * @returns {JSX.Element}
+ */
 export function SinResultados({ consulta }) {
   return <p className="text-sm text-gris">Nada coincide con “{consulta}”.</p>;
 }

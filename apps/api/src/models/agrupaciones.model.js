@@ -1,8 +1,14 @@
-// Capa "model": consultas SQL sobre las agrupaciones. Sin reglas de negocio.
+/** @fileoverview Capa "model": consultas SQL sobre las agrupaciones. Sin reglas de negocio. */
+
 const db = require('../config/db');
 
-// Dos agrupaciones pueden llamarse igual si están en localidades distintas.
-// Una localidad vacía cuenta como "sin localidad" (y se compara con otra vacía).
+/**
+ * Dos agrupaciones pueden llamarse igual si están en localidades distintas.
+ * Una localidad vacía cuenta como "sin localidad" (y se compara con otra vacía).
+ * @param {string} nombre
+ * @param {?string} localidad
+ * @returns {Promise<boolean>}
+ */
 async function existePorNombreYLocalidad(nombre, localidad) {
   return !!(await db
     .prepare(
@@ -12,14 +18,24 @@ async function existePorNombreYLocalidad(nombre, localidad) {
     .get(nombre, localidad || ''));
 }
 
+/**
+ * Indica si un código ya está usado, como invitación o como dueño.
+ * @param {string} codigo
+ * @returns {Promise<boolean>}
+ */
 async function existeCodigo(codigo) {
   return !!(await db
     .prepare('SELECT 1 FROM agrupaciones WHERE codigo_invitacion = ? OR codigo_dueno = ?')
     .get(codigo, codigo));
 }
 
-// Crea la agrupación y deja constancia del alta en el historial de planes.
-// Son dos inserts que van juntos: si uno falla, no se guarda ninguno (transacción).
+/**
+ * Crea la agrupación y deja constancia del alta en el historial de planes.
+ * Son dos inserts que van juntos: si uno falla, no se guarda ninguno (transacción).
+ * @param {object} datos - nombre, localidad, duenoEmail, codigos, planId y venceEl.
+ * @param {number} creadoPor - Id del superadmin.
+ * @returns {Promise<number>} Id de la agrupación creada.
+ */
 async function crearConAlta(datos, creadoPor) {
   const insertar = db.transaction(async () => {
     const resultado = await db
@@ -46,17 +62,28 @@ async function crearConAlta(datos, creadoPor) {
   return insertar();
 }
 
-// Busca la agrupación a la que corresponde un código de dueño que todavía no se usó.
+/**
+ * Busca la agrupación a la que corresponde un código de dueño que todavía no se usó.
+ * @param {string} codigo
+ * @returns {Promise<{id: number, dueno_email: string}|undefined>}
+ */
 async function buscarPorCodigoDueno(codigo) {
   return db.prepare('SELECT id, dueno_email FROM agrupaciones WHERE codigo_dueno = ?').get(codigo);
 }
 
-// Fila completa de una agrupación (incluye los códigos): solo para el superadmin.
+/**
+ * Fila completa de una agrupación (incluye los códigos): solo para el superadmin.
+ * @param {number} id
+ * @returns {Promise<object|undefined>}
+ */
 async function buscarPorId(id) {
   return db.prepare('SELECT * FROM agrupaciones WHERE id = ?').get(id);
 }
 
-// Listado para el panel del superadmin: plan, dueño, alumnos en uso y cupos extra vigentes.
+/**
+ * Listado para el panel del superadmin: plan, dueño, alumnos en uso y cupos extra vigentes.
+ * @returns {Promise<object[]>}
+ */
 async function listarParaSuperadmin() {
   return db
     .prepare(
@@ -85,15 +112,29 @@ async function listarParaSuperadmin() {
     .all();
 }
 
+/**
+ * @param {number} id
+ * @param {'activa'|'suspendida'} estado
+ */
 async function cambiarEstado(id, estado) {
   await db.prepare('UPDATE agrupaciones SET estado = ? WHERE id = ?').run(estado, id);
 }
 
+/**
+ * @param {number} id
+ * @param {string} venceEl - Fecha AAAA-MM-DD.
+ */
 async function cambiarVencimiento(id, venceEl) {
   await db.prepare('UPDATE agrupaciones SET vence_el = ? WHERE id = ?').run(venceEl, id);
 }
 
-// El cambio de plan y su registro en el historial van juntos (transacción).
+/**
+ * El cambio de plan y su registro en el historial van juntos (transacción).
+ * @param {number} id
+ * @param {number} planAnterior
+ * @param {number} planNuevo
+ * @param {number} superadminId
+ */
 async function cambiarPlan(id, planAnterior, planNuevo, superadminId) {
   await db.transaction(async () => {
     await db.prepare('UPDATE agrupaciones SET plan_id = ? WHERE id = ?').run(planNuevo, id);
@@ -102,6 +143,12 @@ async function cambiarPlan(id, planAnterior, planNuevo, superadminId) {
   })();
 }
 
+/**
+ * Registra cupos extra con su vigencia.
+ * @param {number} id - Agrupación.
+ * @param {{cantidad: number, desde: string, hasta: string, monto: ?number, nota: ?string}} datos
+ * @param {number} superadminId
+ */
 async function agregarCupoExtra(id, { cantidad, desde, hasta, monto, nota }, superadminId) {
   await db.prepare(
     `INSERT INTO cupos_extra (agrupacion_id, cantidad, vigente_desde, vigente_hasta, monto_acordado, nota, creado_por)
@@ -109,10 +156,20 @@ async function agregarCupoExtra(id, { cantidad, desde, hasta, monto, nota }, sup
   ).run(id, cantidad, desde, hasta, monto, nota, superadminId);
 }
 
+/**
+ * Cupos extra de la agrupación, vigentes o no.
+ * @param {number} id
+ * @returns {Promise<object[]>}
+ */
 async function listarCuposExtra(id) {
   return db.prepare('SELECT id, cantidad, vigente_desde, vigente_hasta, monto_acordado, nota FROM cupos_extra WHERE agrupacion_id = ? ORDER BY vigente_hasta DESC').all(id);
 }
 
+/**
+ * Cambios de plan de la agrupación, del más nuevo al más viejo.
+ * @param {number} id
+ * @returns {Promise<object[]>}
+ */
 async function historialPlanes(id) {
   return db
     .prepare(
@@ -127,7 +184,11 @@ async function historialPlanes(id) {
 
 module.exports = { cambiarEstado, cambiarVencimiento, cambiarPlan, agregarCupoExtra, listarCuposExtra, historialPlanes, existePorNombreYLocalidad, buscarPorCodigoDueno, existeCodigo, crearConAlta, buscarPorId, listarParaSuperadmin };
 
-// Busca por código de invitación ignorando mayúsculas, guiones y espacios.
+/**
+ * Busca por código de invitación ignorando mayúsculas, guiones y espacios.
+ * @param {string} codigoNormalizado - En mayúsculas y sin guiones ni espacios.
+ * @returns {Promise<object|undefined>}
+ */
 async function buscarPorCodigoInvitacion(codigoNormalizado) {
   return db
     .prepare(

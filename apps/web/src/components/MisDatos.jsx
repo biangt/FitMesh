@@ -1,18 +1,28 @@
+/** @fileoverview Perfil y registro de peso y salud del alumno. */
+
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { estiloBoton, estiloTextarea } from './AuthLayout.jsx';
 import { fechaCorta } from '../utils/formato.js';
 
+/** Opciones de alimentación y estilo de los campos. */
 const OPCIONES = ['Vegetariano', 'Vegano', 'Celíaco', 'Sin lactosa'];
 const campo = 'w-full rounded-full border border-lavanda bg-lav-clara px-4 py-2.5 outline-none focus:border-violeta';
 
-// "Celíaco, Vegetariano, Sin frutos secos" -> { marcadas: ['Celíaco','Vegetariano'], otra: 'Sin frutos secos' }
+/**
+ * "Celíaco, Vegetariano, Sin frutos secos" -> { marcadas: ['Celíaco','Vegetariano'], otra: 'Sin frutos secos' }
+ * @param {string} texto
+ * @returns {{marcadas: string[], otra: string}}
+ */
 function separar(texto) {
   const partes = (texto || '').split(',').map((x) => x.trim()).filter(Boolean);
   return { marcadas: partes.filter((x) => OPCIONES.includes(x)), otra: partes.filter((x) => !OPCIONES.includes(x)).join(', ') };
 }
 
-// Pestaña "Mis datos". Solo los ven el alumno y su profe asignado.
+/**
+ * Pestaña "Mis datos". Solo los ven el alumno y su profe asignado.
+ * @returns {JSX.Element}
+ */
 export default function MisDatos() {
   return (
     <div className="space-y-6 text-left">
@@ -23,7 +33,10 @@ export default function MisDatos() {
   );
 }
 
-// Datos que casi no cambian. La edad se calcula sola con la fecha de nacimiento.
+/**
+ * Datos que casi no cambian. La edad se calcula sola con la fecha de nacimiento.
+ * @returns {?JSX.Element}
+ */
 function Perfil() {
   const [p, setP] = useState(null);
   const [marcadas, setMarcadas] = useState([]);
@@ -32,6 +45,10 @@ function Perfil() {
   const [editando, setEditando] = useState(false);
   const [original, setOriginal] = useState({});
 
+  /**
+   * Vuelca el perfil recibido en el estado del formulario.
+   * @param {object} perfil
+   */
   function cargar(perfil) {
     setP(perfil);
     setOriginal(perfil);
@@ -39,14 +56,18 @@ function Perfil() {
     setMarcadas(s.marcadas);
     setOtra(s.otra);
   }
+  /** Descarta los cambios y vuelve al modo lectura. */
   const cancelar = () => { cargar(original); setError(''); setEditando(false); };
+  /** Indica si el perfil tiene algún dato cargado. */
   const tieneDatos = (x) => !!(x.fechaNac || x.alturaCm || x.alimentacion || x.patologias);
   useEffect(() => {
     api('/mi/perfil').then((d) => { cargar(d.perfil); setEditando(!tieneDatos(d.perfil)); }).catch((e) => setError(e.message));
   }, []);
 
   if (!p) return error ? <p className="text-naranja text-sm">{error}</p> : null;
+  /** Devuelve el onChange de un campo del perfil. */
   const cambiar = (k) => (e) => setP({ ...p, [k]: e.target.value });
+  /** Marca o desmarca una opción de alimentación. */
   const alternar = (o) => setMarcadas(marcadas.includes(o) ? marcadas.filter((x) => x !== o) : [...marcadas, o]);
 
   // Modo lectura: lo guardado se ve fijo y un botón permite volver a editarlo.
@@ -75,6 +96,10 @@ function Perfil() {
     );
   }
 
+  /**
+   * Guarda el perfil en la API.
+   * @param {React.FormEvent} e
+   */
   async function guardar(e) {
     e.preventDefault();
     setError('');
@@ -122,7 +147,11 @@ function Perfil() {
   );
 }
 
-// Registro de hoy: se van acumulando para ver la evolución.
+/**
+ * Formulario del registro diario (peso y salud) y lista de los anteriores.
+ * Registro de hoy: se van acumulando para ver la evolución.
+ * @returns {JSX.Element}
+ */
 function Registro() {
   const [lista, setLista] = useState(null);
   const [peso, setPeso] = useState('');
@@ -132,6 +161,10 @@ function Registro() {
 
   useEffect(() => { api('/mi/medidas').then((d) => setLista(d.registros)).catch((e) => setError(e.message)); }, []);
 
+  /**
+   * Guarda el registro de peso y salud.
+   * @param {React.FormEvent} e
+   */
   async function guardar(e) {
     e.preventDefault();
     setError('');

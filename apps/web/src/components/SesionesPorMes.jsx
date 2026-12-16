@@ -1,8 +1,17 @@
+/** @fileoverview Sesiones agrupadas por mes. */
+
 import { useState } from 'react';
 import { fechaCorta, mesYAnio } from '../utils/formato.js';
 
-// Agrupa las sesiones por mes (las más nuevas primero). Solo el mes más reciente viene abierto,
-// y cada mes cerrado muestra un resumen, así el profe no ve una lista interminable.
+/**
+ * Agrupa las sesiones por mes (las más nuevas primero). Solo el mes más reciente viene abierto,
+ * y cada mes cerrado muestra un resumen, así el profe no ve una lista interminable.
+ * @param {object} props
+ * @param {object[]} props.sesiones
+ * @param {boolean} [props.conAlumno=false] - Muestra el nombre del alumno.
+ * @param {boolean} [props.abrirTodo=false]
+ * @returns {JSX.Element}
+ */
 export default function SesionesPorMes({ sesiones, conAlumno = false, abrirTodo = false }) {
   const grupos = [];
   for (const s of sesiones) {
@@ -12,6 +21,10 @@ export default function SesionesPorMes({ sesiones, conAlumno = false, abrirTodo 
     g.items.push(s);
   }
   const [abiertos, setAbiertos] = useState(() => new Set(grupos.length ? [grupos[0].mes] : []));
+  /**
+   * Abre o cierra un mes.
+   * @param {string} mes
+   */
   const alternar = (mes) => {
     const n = new Set(abiertos);
     n.has(mes) ? n.delete(mes) : n.add(mes);
@@ -45,6 +58,13 @@ export default function SesionesPorMes({ sesiones, conAlumno = false, abrirTodo 
   );
 }
 
+/**
+ * Una sesión marcada, con su comentario.
+ * @param {object} props
+ * @param {object} props.s - Sesión.
+ * @param {string} [props.alumno]
+ * @returns {JSX.Element}
+ */
 export function FilaSesion({ s, alumno }) {
   return (
     <div className="rounded-2xl border border-lavanda bg-white p-3 text-sm">

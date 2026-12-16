@@ -1,7 +1,17 @@
+/** @fileoverview Campos para elegir y repetir una contraseña nueva. */
+
 import CampoContrasena from './CampoContrasena.jsx';
 import { REGLAS } from '../utils/password.js';
 
-// Contraseña escrita dos veces, con la lista de requisitos que se tildan a medida que se cumplen.
+/**
+ * Contraseña escrita dos veces, con la lista de requisitos que se tildan a medida que se cumplen.
+ * @param {object} props
+ * @param {string} props.password
+ * @param {string} props.confirmar
+ * @param {function({password: string, confirmar: string}): void} props.alCambiar
+ * @param {string} [props.placeholder]
+ * @returns {JSX.Element}
+ */
 export default function NuevaContrasena({ password, confirmar, alCambiar, placeholder = 'Contraseña' }) {
   const hayTexto = password.length > 0;
   const noCoinciden = confirmar.length > 0 && password !== confirmar;

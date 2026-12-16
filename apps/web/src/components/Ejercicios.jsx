@@ -1,22 +1,29 @@
+/** @fileoverview Catálogo de ejercicios de la agrupación. */
+
 import { useCallback, useEffect, useState } from 'react';
 import { estiloBoton, estiloInput } from './AuthLayout.jsx';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
 import Buscador, { SinResultados } from './Buscador.jsx';
 
+/** Pares [clave, título visible]. */
 const CATEGORIAS = [
   ['correr', 'Correr'],
   ['complementario', 'Complementarios'],
   ['fuerza', 'Fuerza para corredores'],
 ];
 
-// Biblioteca de ejercicios de la agrupación: se usan para armar las plantillas de plan.
+/**
+ * Biblioteca de ejercicios de la agrupación: se usan para armar las plantillas de plan.
+ * @returns {?JSX.Element}
+ */
 export default function Ejercicios() {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [nuevo, setNuevo] = useState({ nombre: '', categoria: 'correr', descripcion: '' });
 
+  /** Pide los ejercicios a la API. */
   const cargar = useCallback(async () => {
     try {
       setLista((await api('/ejercicios')).ejercicios);
@@ -27,6 +34,10 @@ export default function Ejercicios() {
 
   useEffect(() => { cargar(); }, [cargar]);
 
+  /**
+   * Crea un ejercicio con los datos del formulario.
+   * @param {React.FormEvent} e
+   */
   async function agregar(e) {
     e.preventDefault();
     setError('');
@@ -39,6 +50,7 @@ export default function Ejercicios() {
     }
   }
 
+  /** @param {number} id */
   async function archivar(id) {
     setError('');
     try {
@@ -50,6 +62,7 @@ export default function Ejercicios() {
   }
 
   if (!lista) return error ? <p className="text-naranja text-sm">{error}</p> : null;
+  /** Título visible de una categoría. */
   const tituloDe = (c) => CATEGORIAS.find(([v]) => v === c)?.[1];
   const visibles = filtrar(lista, q, (x) => [x.nombre, x.descripcion, tituloDe(x.categoria)]);
 

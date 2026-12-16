@@ -1,22 +1,28 @@
-// Capa "service": reglas de negocio de las agrupaciones.
+/** @fileoverview Capa "service": reglas de negocio de las agrupaciones. */
+
 const agrupaciones = require('../models/agrupaciones.model');
 const planes = require('../models/planesSuscripcion.model');
 const { generarCodigo } = require('../utils/codigos');
 const httpError = require('../utils/httpError');
 const notificar = require('./notificaciones.service');
+const { hoy } = require('../utils/fechas'); // fecha de hoy en horario de Argentina
 
-function hoyISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-// ¿Es una fecha real con formato AAAA-MM-DD? ("2027-02-30" no lo es)
+/**
+ * ¿Es una fecha real con formato AAAA-MM-DD? ("2027-02-30" no lo es)
+ * @param {string} texto
+ * @returns {boolean}
+ */
 function esFechaValida(texto) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(texto || '')) return false;
   const fecha = new Date(texto + 'T00:00:00Z');
   return !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === texto;
 }
 
-// Genera un código que no exista todavía en ninguna agrupación
+/**
+ * Genera un código que no exista todavía en ninguna agrupación
+ * @returns {Promise<string>}
+ * @throws {Error} 500 si no consigue uno libre en 10 intentos.
+ */
 async function codigoNuevo() {
   for (let intento = 0; intento < 10; intento++) {
     const codigo = generarCodigo();
@@ -27,8 +33,14 @@ async function codigoNuevo() {
 
 const { estadoEfectivo } = require('../utils/estadoAgrupacion');
 
-// El superadmin da de alta una agrupación para un cliente que todavía no se registró.
-// Devuelve los dos códigos: el de invitación (para alumnos y profes) y el de dueño (de un solo uso).
+/**
+ * El superadmin da de alta una agrupación para un cliente que todavía no se registró.
+ * Devuelve los dos códigos: el de invitación (para alumnos y profes) y el de dueño (de un solo uso).
+ * @param {{nombre: string, localidad: ?string, duenoEmail: string, planId: number, venceEl: string}} datos
+ * @param {number} superadminId
+ * @returns {Promise<object>}
+ * @throws {Error} 400 datos inválidos, 409 nombre repetido.
+ */
 async function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superadminId) {
   nombre = (nombre || '').trim();
   localidad = (localidad || '').trim() || null;
@@ -41,7 +53,7 @@ async function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superad
   if (!esFechaValida(venceEl)) {
     throw httpError(400, 'La fecha de vencimiento debe tener el formato AAAA-MM-DD');
   }
-  if (venceEl < hoyISO()) {
+  if (venceEl < hoy()) {
     throw httpError(400, 'La fecha de vencimiento no puede ser anterior a hoy');
   }
 
@@ -81,8 +93,13 @@ async function crear({ nombre, localidad, duenoEmail, planId, venceEl }, superad
   return creada;
 }
 
+/** Redondea a 2 decimales. */
 const redondear = (n) => Math.round(n * 100) / 100;
 
+/**
+ * Todas las agrupaciones con estado efectivo, límite y total mensual.
+ * @returns {Promise<object[]>}
+ */
 async function listar() {
   return (await agrupaciones.listarParaSuperadmin()).map((fila) => ({
     id: fila.id,
@@ -108,19 +125,33 @@ async function listar() {
   }));
 }
 
+/**
+ * @param {number|string} id
+ * @returns {Promise<object>}
+ * @throws {Error} 404 si no existe.
+ */
 async function existente(id) {
   const fila = await agrupaciones.buscarPorId(Number(id));
   if (!fila) throw httpError(404, 'La agrupación no existe');
   return fila;
 }
 
+/** Una agrupación con el mismo formato que la lista. */
 const detalle = async (id) => (await listar()).find((a) => a.id === Number(id));
 
+/**
+ * Planes de suscripción activos.
+ * @returns {Promise<object[]>}
+ */
 async function planesDisponibles() {
   return (await planes.listarActivos()).map((p) => ({ id: p.id, nombre: p.nombre, maxAlumnos: p.max_alumnos, precio: p.precio, precioCupoExtra: p.precio_cupo_extra }));
 }
 
-// Suspender es manual y se respeta siempre; reactivar vuelve a "activa" (el vencimiento sigue mandando).
+/**
+ * Suspender es manual y se respeta siempre; reactivar vuelve a "activa" (el vencimiento sigue mandando).
+ * @param {number|string} id
+ * @returns {Promise<object>}
+ */
 async function suspender(id) {
   await existente(id);
   await agrupaciones.cambiarEstado(Number(id), 'suspendida');
@@ -128,6 +159,10 @@ async function suspender(id) {
   return detalle(id);
 }
 
+/**
+ * @param {number|string} id
+ * @returns {Promise<object>}
+ */
 async function reactivar(id) {
   await existente(id);
   await agrupaciones.cambiarEstado(Number(id), 'activa');
@@ -135,15 +170,28 @@ async function reactivar(id) {
   return detalle(id);
 }
 
+/**
+ * Cambia la fecha de vencimiento.
+ * @param {number|string} id
+ * @param {{venceEl: string}} datos
+ * @returns {Promise<object>}
+ */
 async function renovar(id, { venceEl }) {
   await existente(id);
   if (!esFechaValida(venceEl)) throw httpError(400, 'La fecha de vencimiento debe tener el formato AAAA-MM-DD');
-  if (venceEl < hoyISO()) throw httpError(400, 'La nueva fecha no puede ser anterior a hoy');
+  if (venceEl < hoy()) throw httpError(400, 'La nueva fecha no puede ser anterior a hoy');
   await agrupaciones.cambiarVencimiento(Number(id), venceEl);
   await notificar.estadoAgrupacion(Number(id), 'renovada');
   return detalle(id);
 }
 
+/**
+ * Cambia el plan de suscripción.
+ * @param {number|string} id
+ * @param {{planId: number}} datos
+ * @param {number} superadminId
+ * @returns {Promise<object>}
+ */
 async function cambiarPlan(id, { planId }, superadminId) {
   const fila = await existente(id);
   const plan = await planes.buscarPorId(Number(planId));
@@ -153,10 +201,17 @@ async function cambiarPlan(id, { planId }, superadminId) {
   return detalle(id);
 }
 
+/**
+ * Valida y agrega cupos extra.
+ * @param {number|string} id
+ * @param {object} datos - cantidad, desde, hasta, monto y nota.
+ * @param {number} superadminId
+ * @returns {Promise<object>}
+ */
 async function agregarCupos(id, { cantidad, desde, hasta, monto, nota }, superadminId) {
   await existente(id);
   cantidad = Number(cantidad);
-  desde = desde || hoyISO();
+  desde = desde || hoy();
   if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 1000) throw httpError(400, 'La cantidad de cupos debe ser un entero entre 1 y 1000');
   if (!esFechaValida(desde) || !esFechaValida(hasta)) throw httpError(400, 'Las fechas deben tener el formato AAAA-MM-DD');
   if (hasta < desde) throw httpError(400, 'La fecha "hasta" no puede ser anterior a "desde"');
@@ -166,14 +221,18 @@ async function agregarCupos(id, { cantidad, desde, hasta, monto, nota }, superad
   return detalle(id);
 }
 
-// Todo lo que el superadmin necesita para revisar una agrupación (cupos y cambios de plan).
+/**
+ * Todo lo que el superadmin necesita para revisar una agrupación (cupos y cambios de plan).
+ * @param {number|string} id
+ * @returns {Promise<{cupos: object[], cambiosDePlan: object[]}>}
+ */
 async function historial(id) {
   const fila = await existente(id);
   const tarifa = (await planes.buscarPorId(fila.plan_id)).precio_cupo_extra;
   return {
     cupos: (await agrupaciones.listarCuposExtra(Number(id))).map((c) => ({
       id: c.id, cantidad: c.cantidad, desde: c.vigente_desde, hasta: c.vigente_hasta,
-      monto: c.monto_acordado, montoMensual: redondear(c.monto_acordado ?? c.cantidad * tarifa), nota: c.nota || '', vigente: hoyISO() >= c.vigente_desde && hoyISO() <= c.vigente_hasta,
+      monto: c.monto_acordado, montoMensual: redondear(c.monto_acordado ?? c.cantidad * tarifa), nota: c.nota || '', vigente: hoy() >= c.vigente_desde && hoy() <= c.vigente_hasta,
     })),
     cambiosDePlan: (await agrupaciones.historialPlanes(Number(id))).map((c) => ({ fecha: c.cambiado_en.slice(0, 10), anterior: c.anterior, nuevo: c.nuevo })),
   };

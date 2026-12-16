@@ -1,8 +1,11 @@
+/** @fileoverview Tarjeta de una agrupación en el panel del superadmin, con sus acciones. */
+
 import { useState } from 'react';
 import { api } from '../services/api.js';
 import { diasHasta, fechaCorta, usd } from '../utils/formato.js';
 import Kpi from './Kpi.jsx';
 
+/** Clases de estilo y textos de cada estado de agrupación. */
 const campo = 'rounded-full border border-lavanda bg-lav-clara px-3 py-1.5 text-sm outline-none focus:border-violeta';
 const boton = 'rounded-full border border-tinta px-4 py-1.5 text-sm';
 const ESTADOS = {
@@ -11,7 +14,14 @@ const ESTADOS = {
   suspendida: ['Suspendida', 'bg-naranja text-white'],
 };
 
-// Una agrupación con todo lo que el superadmin puede hacer sobre ella.
+/**
+ * Una agrupación con todo lo que el superadmin puede hacer sobre ella.
+ * @param {object} props
+ * @param {object} props.a - Agrupación.
+ * @param {object[]} props.planes - Planes de suscripción disponibles.
+ * @param {function(): Promise<void>} props.alCambiar - Recarga la lista.
+ * @returns {JSX.Element}
+ */
 export default function AgrupacionCard({ a, planes, alCambiar }) {
   const [panel, setPanel] = useState(null); // 'renovar' | 'plan' | 'cupos'
   const [error, setError] = useState('');
@@ -21,6 +31,11 @@ export default function AgrupacionCard({ a, planes, alCambiar }) {
   const [cupo, setCupo] = useState({ cantidad: '', hasta: '', monto: '', nota: '' });
   const [etiqueta, color] = ESTADOS[a.estado];
 
+  /**
+   * Ejecuta una acción del superadmin sobre la agrupación.
+   * @param {string} ruta - reactivar, suspender, renovar, plan o cupos.
+   * @param {object} [body]
+   */
   async function accion(ruta, body) {
     setError('');
     try {
@@ -34,6 +49,10 @@ export default function AgrupacionCard({ a, planes, alCambiar }) {
     }
   }
 
+  /**
+   * Abre o cierra un panel y, si hace falta, carga el historial.
+   * @param {'renovar'|'plan'|'cupos'} nombre
+   */
   async function abrir(nombre) {
     setError('');
     const nuevo = panel === nombre ? null : nombre;

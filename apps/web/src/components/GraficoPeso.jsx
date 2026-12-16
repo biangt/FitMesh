@@ -1,7 +1,16 @@
+/** @fileoverview Gráfico de la evolución del peso. */
+
+/** Abreviaturas de los meses. */
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+/** "2026-11" se muestra como "nov 26". */
 const etiquetaMes = (mes) => `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(2, 4)}`;
 
-// Gráfico de dos ejes: abajo los meses, a la izquierda el peso (kg). Un punto por mes (promedio).
+/**
+ * Gráfico de dos ejes: abajo los meses, a la izquierda el peso (kg). Un punto por mes (promedio).
+ * @param {object} props
+ * @param {Array<{mes: string, kg: number, registros: number}>} props.datos
+ * @returns {JSX.Element}
+ */
 export default function GraficoPeso({ datos }) {
   const W = 560, H = 240, izq = 46, der = 16, arr = 16, aba = 36;
   const kgs = datos.map((d) => d.kg);
@@ -15,7 +24,9 @@ export default function GraficoPeso({ datos }) {
 
   const ancho = W - izq - der, alto = H - arr - aba;
   const margen = 28; // aire a los costados para que no se corten las etiquetas
+  /** Posición horizontal del punto i. */
   const x = (i) => izq + margen + (datos.length === 1 ? (ancho - 2 * margen) / 2 : (i * (ancho - 2 * margen)) / (datos.length - 1));
+  /** Posición vertical de un peso. */
   const y = (kg) => arr + alto - ((kg - min) / (max - min)) * alto;
   const linea = datos.map((d, i) => `${x(i)},${y(d.kg)}`).join(' ');
 

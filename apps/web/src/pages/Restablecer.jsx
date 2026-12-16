@@ -1,3 +1,5 @@
+/** @fileoverview Pantalla para elegir una contraseña nueva desde el link del mail. */
+
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AuthLayout, { estiloBoton } from '../components/AuthLayout.jsx';
@@ -5,7 +7,10 @@ import NuevaContrasena from '../components/NuevaContrasena.jsx';
 import { api } from '../services/api.js';
 import { contrasenaValida } from '../utils/password.js';
 
-// Paso 2: la persona llega desde el link del mail y elige una contraseña nueva (escrita dos veces).
+/**
+ * Paso 2: la persona llega desde el link del mail y elige una contraseña nueva (escrita dos veces).
+ * @returns {JSX.Element}
+ */
 export default function Restablecer() {
   const [params] = useSearchParams();
   const token = params.get('token') || '';
@@ -14,6 +19,7 @@ export default function Restablecer() {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  /** @param {React.FormEvent} e */
   async function enviar(e) {
     e.preventDefault();
     setError('');

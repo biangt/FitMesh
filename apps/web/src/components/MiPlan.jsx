@@ -1,22 +1,31 @@
+/** @fileoverview Plan vigente del alumno y marcado de sesiones. */
+
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import BarraProgreso from './BarraProgreso.jsx';
 import { fechaCorta, medidaDeBloque } from '../utils/formato.js';
 
+/** Texto y color de cada estado de sesión. */
 const ESTADOS = {
   pendiente: ['Pendiente', 'bg-lav-suave text-gris'],
   hecha: ['Hecha', 'bg-verde text-tinta'],
   omitida: ['Omitida', 'bg-durazno text-tinta'],
 };
 
-// Pestaña "Mi plan" del alumno: semanas, días, detalle de la sesión y cómo marcarla.
+/**
+ * Pestaña "Mi plan" del alumno: semanas, días, detalle de la sesión y cómo marcarla.
+ * @returns {?JSX.Element}
+ */
 export default function MiPlan() {
   const [datos, setDatos] = useState(undefined); // undefined = cargando, { plan } después
   const [semana, setSemana] = useState(1);
   const [vista, setVista] = useState(null); // null = lista | { sesion } = detalle | { sesion, fin } = resultado
   const [error, setError] = useState('');
 
-  // primera = true solo al abrir la pantalla: ahí se salta a la semana actual
+  /**
+   * primera = true solo al abrir la pantalla: ahí se salta a la semana actual
+   * @param {boolean} [primera=false]
+   */
   async function cargar(primera = false) {
     const d = await api('/mi/plan');
     setDatos(d);
@@ -32,6 +41,7 @@ export default function MiPlan() {
   const plan = datos.plan;
   const todos = plan.semanas.flatMap((s) => s.dias.map((d) => ({ ...d, semana: s.semana })));
   const siguiente = todos.find((d) => !d.esDescanso && d.estado === 'pendiente');
+  /** Busca un día del plan por id. */
   const buscar = (id) => todos.find((d) => d.id === id);
 
   if (vista?.fin) {
@@ -107,6 +117,15 @@ export default function MiPlan() {
   );
 }
 
+/**
+ * Detalle de una sesión y formulario para marcarla.
+ * @param {object} props
+ * @param {object} props.sesion
+ * @param {object} props.plan
+ * @param {function(): void} props.alVolver
+ * @param {function(string, string): Promise<void>} props.alGuardar - Recibe estado y comentario.
+ * @returns {JSX.Element}
+ */
 function Detalle({ sesion, plan, alVolver, alGuardar }) {
   const [marcando, setMarcando] = useState(false);
   const [estado, setEstado] = useState(sesion.estado === 'omitida' ? 'omitida' : 'hecha');
@@ -114,6 +133,7 @@ function Detalle({ sesion, plan, alVolver, alGuardar }) {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  /** @param {React.FormEvent} e */
   async function enviar(e) {
     e.preventDefault();
     setError('');

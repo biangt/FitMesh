@@ -1,3 +1,5 @@
+/** @fileoverview Pantalla de inicio de sesión. */
+
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import AuthLayout, { estiloBoton, estiloInput } from '../components/AuthLayout.jsx';
@@ -5,6 +7,7 @@ import { Link } from 'react-router-dom';
 import CampoContrasena from '../components/CampoContrasena.jsx';
 import { destinoPara, useAuth } from '../context/AuthContext.jsx';
 
+/** @returns {JSX.Element} */
 export default function Login() {
   const { usuario, login } = useAuth();
   const navigate = useNavigate();
@@ -15,6 +18,7 @@ export default function Login() {
 
   if (usuario) return <Navigate to={destinoPara(usuario)} replace />;
 
+  /** @param {React.FormEvent} e */
   async function enviar(e) {
     e.preventDefault();
     setError('');

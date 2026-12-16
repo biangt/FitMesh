@@ -1,4 +1,5 @@
-// Capa "service": lo que ve y hace el alumno con su plan.
+/** @fileoverview Capa "service": lo que ve y hace el alumno con su plan. */
+
 const httpError = require('../utils/httpError');
 const seg = require('../models/seguimiento.model');
 const plantillas = require('../models/plantillas.model');
@@ -6,14 +7,23 @@ const membresias = require('../models/membresias.model');
 const { progresoDe } = require('../utils/progreso');
 const { hoy, semanaDelPlan, esFecha, edadDe } = require('../utils/fechas');
 
-// El alumno tiene que tener membresía ACTIVA (se lee de la base, no del token)
+/**
+ * El alumno tiene que tener membresía ACTIVA (se lee de la base, no del token)
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @returns {Promise<number>}
+ * @throws {Error} 403
+ */
 async function alumnoId(usuarioId) {
   const m = await membresias.buscarVigentePorUsuario(usuarioId);
   if (!m || m.estado !== 'activa') throw httpError(403, 'Todavía no sos parte de una agrupación');
   return usuarioId;
 }
 
-// El plan que le corresponde hoy: el que está en curso; si no, el próximo programado
+/**
+ * El plan que le corresponde hoy: el que está en curso; si no, el próximo programado
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @returns {Promise<{plan: ?object}>}
+ */
 async function miPlan(usuarioId) {
   const id = await alumnoId(usuarioId);
   const h = hoy();
@@ -46,7 +56,12 @@ async function miPlan(usuarioId) {
   };
 }
 
-// "La hice" / "No pude": se guarda el estado y un comentario opcional para el profe
+/**
+ * "La hice" / "No pude": se guarda el estado y un comentario opcional para el profe
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} sesionId
+ * @param {{estado: 'hecha'|'omitida', comentario?: string}} datos
+ */
 async function registrar(usuarioId, sesionId, { estado, comentario }) {
   const id = await alumnoId(usuarioId);
   if (!['hecha', 'omitida'].includes(estado)) throw httpError(400, 'El estado debe ser "hecha" u "omitida"');
@@ -61,6 +76,11 @@ async function registrar(usuarioId, sesionId, { estado, comentario }) {
   await seg.registrarSesion(sesion.id, estado, comentario, h);
 }
 
+/**
+ * Sesiones que el alumno ya marcó.
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @returns {Promise<object[]>}
+ */
 async function historial(usuarioId) {
   return (await seg.historial(await alumnoId(usuarioId))).map((r) => ({
     id: r.id, fecha: r.fecha, estado: r.estado, comentario: r.comentario || '',
@@ -68,6 +88,11 @@ async function historial(usuarioId) {
   }));
 }
 
+/**
+ * Registros de peso y salud del alumno.
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @returns {Promise<{registros: object[]}>}
+ */
 async function medidas(usuarioId) {
   return {
     registros: (await seg.listarMedidas(await alumnoId(usuarioId))).map((m) => ({
@@ -76,7 +101,11 @@ async function medidas(usuarioId) {
   };
 }
 
-// Un registro nuevo (peso y/o comentario del día). Se acumulan para ver la evolución.
+/**
+ * Un registro nuevo (peso y/o comentario del día). Se acumulan para ver la evolución.
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {{pesoKg?: string|number, comentarioSalud?: string}} datos
+ */
 async function guardarMedida(usuarioId, { pesoKg, comentarioSalud }) {
   const id = await alumnoId(usuarioId);
   const peso = pesoKg === '' || pesoKg === null || pesoKg === undefined ? null : Number(String(pesoKg).replace(',', '.'));
@@ -86,7 +115,11 @@ async function guardarMedida(usuarioId, { pesoKg, comentarioSalud }) {
   await seg.crearMedida(id, hoy(), peso, comentario);
 }
 
-// Perfil: datos que no cambian seguido. La edad se calcula con la fecha de nacimiento.
+/**
+ * Perfil: datos que no cambian seguido. La edad se calcula con la fecha de nacimiento.
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @returns {Promise<object>}
+ */
 async function perfil(usuarioId) {
   const p = await seg.perfilDe(await alumnoId(usuarioId));
   return {
@@ -95,6 +128,12 @@ async function perfil(usuarioId) {
   };
 }
 
+/**
+ * Valida y guarda el perfil.
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {object} datos - fechaNac, alturaCm, alimentacion y patologias.
+ * @throws {Error} 400
+ */
 async function guardarPerfil(usuarioId, { fechaNac, alturaCm, alimentacion, patologias }) {
   const id = await alumnoId(usuarioId);
   fechaNac = String(fechaNac ?? '').trim() || null;

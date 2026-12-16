@@ -1,6 +1,9 @@
-// Crea el PRIMER superadmin en producción (el seed es solo para desarrollo).
-// Uso:  npm run crear-superadmin -- "Nombre Apellido" mail@dominio.com
-// La contraseña se pide por consola (no queda en el historial ni en ningún archivo).
+/**
+ * @fileoverview Crea el PRIMER superadmin en producción (el seed es solo para desarrollo).
+ * Uso:  npm run crear-superadmin -- "Nombre Apellido" mail@dominio.com
+ * La contraseña se pide por consola (no queda en el historial ni en ningún archivo).
+ */
+
 const readline = require('readline');
 const bcrypt = require('bcryptjs');
 const db = require('../src/config/db');
@@ -16,6 +19,11 @@ const correo = email.trim().toLowerCase();
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 // Oculta lo que se escribe
 rl._writeToOutput = (t) => { if (!rl._ocultar) rl.output.write(t); };
+/**
+ * Hace una pregunta por consola sin mostrar lo que se escribe.
+ * @param {string} texto - Pregunta a mostrar.
+ * @returns {Promise<string>} Lo que escribió la persona.
+ */
 function pedir(texto) {
   return new Promise((ok) => {
     rl.output.write(texto);
@@ -24,6 +32,7 @@ function pedir(texto) {
   });
 }
 
+/** Valida los datos, pide la contraseña dos veces e inserta el superadmin. */
 (async () => {
   const p1 = await pedir('Contraseña: ');
   const p2 = await pedir('Repetí la contraseña: ');

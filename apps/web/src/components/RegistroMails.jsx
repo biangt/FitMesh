@@ -1,9 +1,12 @@
+/** @fileoverview Registro de mails enviados, para el superadmin. */
+
 import { useEffect, useState } from 'react';
 import Buscador, { SinResultados } from './Buscador.jsx';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
 import { fechaCorta } from '../utils/formato.js';
 
+/** Nombre visible de cada tipo de mail y de cada estado. */
 const TIPOS = {
   solicitud_nueva: 'Nueva solicitud', solicitud_aprobada: 'Solicitud aprobada', solicitud_rechazada: 'Solicitud rechazada',
   agrupacion_creada: 'Agrupación creada', agrupacion_suspendida: 'Agrupación suspendida', agrupacion_reactivada: 'Agrupación reactivada',
@@ -16,7 +19,10 @@ const ESTADOS = {
   error: ['Error', 'bg-naranja text-white'],
 };
 
-// Registro de todos los mails que generó la app (solo lectura, para el superadmin).
+/**
+ * Registro de todos los mails que generó la app (solo lectura, para el superadmin).
+ * @returns {JSX.Element}
+ */
 export default function RegistroMails() {
   const [mails, setMails] = useState(null);
   const [error, setError] = useState('');
@@ -24,10 +30,11 @@ export default function RegistroMails() {
   const [abierto, setAbierto] = useState(null);
   const [aviso, setAviso] = useState('');
 
+  /** Pide el registro de mails. */
   const cargar = () => api('/mails').then((r) => setMails(r.mails)).catch((e) => setError(e.message));
   useEffect(() => { cargar(); }, []);
 
-  // Corre ya la revisión de avisos automáticos (la API también la hace sola cada pocas horas)
+  /** Corre ya la revisión de avisos automáticos (la API también la hace sola cada pocas horas) */
   async function revisarAvisos() {
     setError(''); setAviso('');
     try {

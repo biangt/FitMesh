@@ -1,8 +1,15 @@
+/** @fileoverview Campo de contraseña con opción de mostrarla. */
+
 import { useState } from 'react';
 import { estiloInput } from './AuthLayout.jsx';
 
-// Campo de contraseña con el "ojito" para mostrarla u ocultarla.
-// Recibe las mismas propiedades que un <input> (value, onChange, placeholder, autoComplete, required...).
+/**
+ * Campo de contraseña con el "ojito" para mostrarla u ocultarla.
+ * Recibe las mismas propiedades que un <input> (value, onChange, placeholder, autoComplete, required...).
+ * @param {object} props - Propiedades de un input.
+ * @param {string} [props.className]
+ * @returns {JSX.Element}
+ */
 export default function CampoContrasena({ className = '', ...resto }) {
   const [visible, setVisible] = useState(false);
   return (

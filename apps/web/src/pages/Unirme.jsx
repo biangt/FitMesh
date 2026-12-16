@@ -1,3 +1,5 @@
+/** @fileoverview Pantalla para pedir ingreso a una agrupación o usar el código de dueño. */
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { estiloBoton, estiloInput } from '../components/AuthLayout.jsx';
@@ -5,6 +7,7 @@ import PantallaBase from '../components/PantallaBase.jsx';
 import { destinoPara, useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
+/** @returns {JSX.Element} */
 export default function Unirme() {
   const { usuario, actualizarUsuario } = useAuth();
   const esProfe = usuario?.rol === 'entrenador';
@@ -14,6 +17,7 @@ export default function Unirme() {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  /** @param {React.FormEvent} e */
   async function enviar(e) {
     e.preventDefault();
     setError('');
