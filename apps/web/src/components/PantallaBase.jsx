@@ -1,6 +1,14 @@
+/** @fileoverview Marco común de las pantallas simples. */
+
 import { useAuth } from '../context/AuthContext.jsx';
 
-// Pantalla provisoria: saluda y permite cerrar sesión. Se reemplaza al construir cada panel.
+/**
+ * Pantalla provisoria: saluda y permite cerrar sesión. Se reemplaza al construir cada panel.
+ * @param {object} props
+ * @param {string} props.titulo
+ * @param {React.ReactNode} props.children
+ * @returns {JSX.Element}
+ */
 export default function PantallaBase({ titulo, children }) {
   const { usuario, logout } = useAuth();
   return (

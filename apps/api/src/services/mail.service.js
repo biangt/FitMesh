@@ -1,12 +1,21 @@
-// Capa "service": arma y envía los mails con la identidad visual de FitMesh.
-// Modo 'consola' (por defecto): no envía nada, solo guarda el mail en el registro. Modo 'smtp': envía con nodemailer.
-// Modo 'brevo': envía por HTTPS (puerto 443) con la API de Brevo; sirve en Render gratis, que bloquea el SMTP.
-// Un mail que falla NUNCA debe romper la acción principal (aprobar una solicitud, activar un plan...).
+/**
+ * @fileoverview Capa "service": arma y envía los mails con la identidad visual de FitMesh.
+ * Modo 'consola' (por defecto): no envía nada, solo guarda el mail en el registro. Modo 'smtp': envía con nodemailer.
+ * Modo 'brevo': envía por HTTPS (puerto 443) con la API de Brevo; sirve en Render gratis, que bloquea el SMTP.
+ * Un mail que falla NUNCA debe romper la acción principal (aprobar una solicitud, activar un plan...).
+ */
+
 const env = require('../config/env');
 const mails = require('../models/mails.model');
 
+/** Escapa caracteres de HTML para que un texto no pueda inyectar etiquetas. */
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+/**
+ * Arma el cuerpo HTML del mail.
+ * @param {{titulo: string, parrafos?: string[], boton?: {texto: string, url: string}}} contenido
+ * @returns {string}
+ */
 function armarHtml({ titulo, parrafos = [], boton }) {
   const cuerpo = parrafos.map((p) => `<p style="margin:0 0 14px;line-height:1.5">${esc(p)}</p>`).join('');
   const btn = boton
@@ -21,11 +30,21 @@ function armarHtml({ titulo, parrafos = [], boton }) {
 </div></body></html>`;
 }
 
+/**
+ * Versión en texto plano del mismo mail.
+ * @param {{titulo: string, parrafos?: string[], boton?: {texto: string, url: string}}} contenido
+ * @returns {string}
+ */
 function armarTexto({ titulo, parrafos = [], boton }) {
   return [titulo, '', ...parrafos, ...(boton ? ['', `${boton.texto}: ${boton.url}`] : [])].join('\n');
 }
 
+/** Transporte SMTP ya creado (se reutiliza). */
 let transporte;
+/**
+ * Crea una sola vez el transporte SMTP.
+ * @returns {object} Transporte de nodemailer.
+ */
 function obtenerTransporte() {
   if (!transporte) {
     // nodemailer solo se carga si se usa el modo smtp (así el resto funciona sin instalarlo)
@@ -40,13 +59,21 @@ function obtenerTransporte() {
   return transporte;
 }
 
-// "FitMesh <correo@dominio.com>" → { name, email }
+/**
+ * "FitMesh <correo@dominio.com>" → { name, email }
+ * @param {string} texto
+ * @returns {{name?: string, email: string}}
+ */
 function separarRemitente(texto) {
   const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(texto || '');
   return m ? { name: m[1] || undefined, email: m[2] } : { email: String(texto || '').trim() };
 }
 
-// Envío por la API de Brevo. Devuelve una promesa que falla con un mensaje claro (sin mostrar la clave).
+/**
+ * Envío por la API de Brevo. Devuelve una promesa que falla con un mensaje claro (sin mostrar la clave).
+ * @param {{para: string, asunto: string, texto: string, html: string}} mail
+ * @returns {Promise<void>}
+ */
 async function enviarPorBrevo({ para, asunto, texto, html }) {
   const res = await fetch(env.brevoApiUrl, {
     method: 'POST',
@@ -60,7 +87,11 @@ async function enviarPorBrevo({ para, asunto, texto, html }) {
   }
 }
 
-// Registra el mail y lo envía sin esperar. No lanza errores hacia afuera.
+/**
+ * Registra el mail y lo envía sin esperar. No lanza errores hacia afuera.
+ * @param {object} mail - para, asunto, tipo, titulo, parrafos, boton y privado.
+ * @returns {Promise<void>}
+ */
 async function enviar({ para, asunto, tipo, titulo, parrafos, boton, privado = false }) {
   try {
     if (!para || !String(para).includes('@')) return;

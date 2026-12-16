@@ -1,33 +1,47 @@
-// Capa "service": TODOS los textos de mails en un solo lugar, una función por caso.
-// Reglas: nunca incluir datos de salud ni contraseñas. Cada función es segura: si algo falla, no rompe la acción principal.
+/**
+ * @fileoverview Capa "service": TODOS los textos de mails en un solo lugar, una función por caso.
+ * Reglas: nunca incluir datos de salud ni contraseñas. Cada función es segura: si algo falla, no rompe la acción principal.
+ */
+
 const env = require('../config/env');
 const mails = require('../models/mails.model');
 const { enviar } = require('./mail.service');
 
+/** Botón común a la mayoría de los mails. */
 const entrar = { texto: 'Entrar a FitMesh', url: `${env.appUrl}/login` };
+/** Primera palabra del nombre. */
 const primerNombre = (n) => String(n || '').trim().split(' ')[0] || '';
+/** Saludo inicial del mail. */
 const hola = (n) => (primerNombre(n) ? `Hola ${primerNombre(n)},` : 'Hola,');
 
-// Ejecuta la notificación protegida: pase lo que pase, la acción principal sigue
+/**
+ * Ejecuta la notificación protegida: pase lo que pase, la acción principal sigue
+ * @param {Function} fn
+ * @returns {Function}
+ */
 function segura(fn) {
   return async (...args) => {
     try { await fn(...args); } catch (e) { console.error('[notificacion]', e.message); }
   };
 }
 
+/** Avisa a la persona dueña que hay una solicitud de ingreso. */
 const nuevaSolicitud = segura(async (solicitante, agrupacionId) => {
   const d = await mails.dueno(agrupacionId);
   const a = await mails.agrupacion(agrupacionId);
-  if (!d || !a) return;
+  // El token no trae el nombre: lo buscamos en la base por el id
+  const u = await mails.usuario(solicitante.id);
+  if (!d || !a || !u) return;
   const rol = solicitante.rol === 'entrenador' ? 'profesor/a' : 'alumno/a';
   await enviar({
     para: d.email, tipo: 'solicitud_nueva', asunto: `Nueva solicitud para ${a.nombre}`,
     titulo: 'Tenés una solicitud para revisar',
-    parrafos: [hola(d.nombre), `${solicitante.nombre} (${rol}) pidió unirse a ${a.nombre}.`, 'Entrá a la sección Solicitudes para aprobarla o rechazarla.'],
+    parrafos: [hola(d.nombre), `${u.nombre} (${rol}) pidió unirse a ${a.nombre}.`, 'Entrá a la sección Solicitudes para aprobarla o rechazarla.'],
     boton: entrar,
   });
 });
 
+/** Avisa si la solicitud fue aprobada o rechazada. */
 const solicitudResuelta = segura(async (solicitudUsuarioId, agrupacionId, aprobada) => {
   const u = await mails.usuario(solicitudUsuarioId);
   const a = await mails.agrupacion(agrupacionId);
@@ -39,6 +53,7 @@ const solicitudResuelta = segura(async (solicitudUsuarioId, agrupacionId, aproba
         parrafos: [hola(u.nombre), `La solicitud para unirte a ${a.nombre} no fue aprobada. Si creés que es un error, hablá con la persona responsable de la agrupación.`] });
 });
 
+/** Manda los códigos a la persona dueña de una agrupación nueva. */
 const agrupacionCreada = segura(async (ag) => {
   await enviar({
     para: ag.duenoEmail, tipo: 'agrupacion_creada', asunto: `Tu agrupación ${ag.nombre} ya está en FitMesh`,
@@ -52,6 +67,7 @@ const agrupacionCreada = segura(async (ag) => {
   });
 });
 
+/** Avisa al alumno que tiene un plan nuevo. */
 const planAsignado = segura(async (alumnoId, nombrePlan, fechaInicio, programado) => {
   const u = await mails.usuario(alumnoId);
   if (!u) return;
@@ -63,6 +79,7 @@ const planAsignado = segura(async (alumnoId, nombrePlan, fechaInicio, programado
   });
 });
 
+/** Avisa al alumno que su plan fue finalizado o cancelado. */
 const planTerminado = segura(async (alumnoId, nombrePlan, motivo) => {
   const u = await mails.usuario(alumnoId);
   if (!u) return;
@@ -75,6 +92,7 @@ const planTerminado = segura(async (alumnoId, nombrePlan, motivo) => {
   });
 });
 
+/** Avisa al alumno quién es su profe. */
 const alumnoAsignado = segura(async (alumnoId, entrenadorId) => {
   const u = await mails.usuario(alumnoId);
   const e = await mails.usuario(entrenadorId);
@@ -85,6 +103,7 @@ const alumnoAsignado = segura(async (alumnoId, entrenadorId) => {
   });
 });
 
+/** Avisa al alumno que quedó sin profe. */
 const alumnoDesvinculado = segura(async (alumnoId, entrenadorId) => {
   const u = await mails.usuario(alumnoId);
   const e = await mails.usuario(entrenadorId);
@@ -95,7 +114,7 @@ const alumnoDesvinculado = segura(async (alumnoId, entrenadorId) => {
   });
 });
 
-// Aviso a la persona dueña: alguien dejó la agrupación por su cuenta
+/** Aviso a la persona dueña: alguien dejó la agrupación por su cuenta */
 const miembroSeFue = segura(async (persona, agrupacionId) => {
   const d = await mails.dueno(agrupacionId);
   const a = await mails.agrupacion(agrupacionId);
@@ -112,6 +131,7 @@ const miembroSeFue = segura(async (persona, agrupacionId) => {
   });
 });
 
+/** Avisa al alumno que su cuota figura como vencida. */
 const cuotaVencida = segura(async (alumnoId) => {
   const u = await mails.usuario(alumnoId);
   if (!u) return;
@@ -121,6 +141,7 @@ const cuotaVencida = segura(async (alumnoId) => {
   });
 });
 
+/** Avisa suspensión, reactivación, renovación o suspensión por vencimiento. */
 const estadoAgrupacion = segura(async (agrupacionId, tipo) => {
   const d = await mails.dueno(agrupacionId);
   const a = await mails.agrupacion(agrupacionId);
@@ -135,6 +156,7 @@ const estadoAgrupacion = segura(async (agrupacionId, tipo) => {
   await enviar({ para: d.email, tipo: tipo === 'suspendida_vencimiento' ? 'agrupacion_suspendida_vencimiento' : `agrupacion_${tipo}`, asunto: `${titulo}: ${a.nombre}`, titulo, parrafos: [hola(d.nombre), texto], boton: entrar });
 });
 
+/** Mail de bienvenida, con el siguiente paso según el rol. */
 const cuentaCreada = segura(async (usuario, { agrupacionNombre } = {}) => {
   const esProfe = usuario.rol === 'entrenador';
   const siguiente = agrupacionNombre
@@ -149,6 +171,7 @@ const cuentaCreada = segura(async (usuario, { agrupacionNombre } = {}) => {
   });
 });
 
+/** Avisa que la suscripción está por vencer. */
 const vencimientoProximo = segura(async (agrupacionId, faltan) => {
   const d = await mails.dueno(agrupacionId);
   const a = await mails.agrupacion(agrupacionId);
@@ -160,6 +183,7 @@ const vencimientoProximo = segura(async (agrupacionId, faltan) => {
   });
 });
 
+/** Avisa que la suscripción venció y corre el período de gracia. */
 const enGracia = segura(async (agrupacionId, hasta) => {
   const d = await mails.dueno(agrupacionId);
   const a = await mails.agrupacion(agrupacionId);
@@ -171,6 +195,7 @@ const enGracia = segura(async (agrupacionId, hasta) => {
   });
 });
 
+/** Avisa al alumno y a su profe que el plan termina pronto. */
 const planPorTerminar = segura(async (plan, faltan) => {
   const alumno = await mails.usuario(plan.alumno_id);
   const cuando = faltan <= 0 ? 'hoy' : faltan === 1 ? 'mañana' : `en ${faltan} días`;
@@ -189,6 +214,7 @@ const planPorTerminar = segura(async (plan, faltan) => {
   }
 });
 
+/** Avisa que no quedan cupos de alumnos. */
 const cupoAlcanzado = segura(async (agrupacionId, alumnos, limite) => {
   const d = await mails.dueno(agrupacionId);
   const a = await mails.agrupacion(agrupacionId);
@@ -199,6 +225,7 @@ const cupoAlcanzado = segura(async (agrupacionId, alumnos, limite) => {
   });
 });
 
+/** Manda el link para elegir una contraseña nueva (no se guarda su contenido). */
 const recuperarContrasena = segura(async (usuario, token) => {
   await enviar({
     para: usuario.email, tipo: 'recuperar_contrasena', asunto: 'Recuperá tu contraseña de FitMesh', titulo: 'Elegí una contraseña nueva',
@@ -208,6 +235,7 @@ const recuperarContrasena = segura(async (usuario, token) => {
   });
 });
 
+/** Confirma que la contraseña cambió. */
 const contrasenaCambiada = segura(async (usuario) => {
   if (!usuario) return;
   await enviar({

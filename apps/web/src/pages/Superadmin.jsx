@@ -1,3 +1,5 @@
+/** @fileoverview Panel del superadmin: agrupaciones, planes y mails. */
+
 import { useCallback, useEffect, useState } from 'react';
 import AgrupacionCard from '../components/AgrupacionCard.jsx';
 import Buscador, { SinResultados } from '../components/Buscador.jsx';
@@ -9,9 +11,13 @@ import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
 import { usd } from '../utils/formato.js';
 
+/** Colores de la franja de reparto. */
 const COLORES = ['bg-violeta', 'bg-verde', 'bg-naranja', 'bg-durazno', 'bg-lavanda', 'bg-gris'];
 
-// Panel del superadmin: todas las agrupaciones, con sus planes, cupos y estado.
+/**
+ * Panel del superadmin: todas las agrupaciones, con sus planes, cupos y estado.
+ * @returns {JSX.Element}
+ */
 export default function Superadmin() {
   const { usuario, logout } = useAuth();
   const [lista, setLista] = useState(null);
@@ -22,6 +28,7 @@ export default function Superadmin() {
   const [estado, setEstado] = useState('todas');
   const [vista, setVista] = useState('agrupaciones');
 
+  /** Pide las agrupaciones y los planes. */
   const cargar = useCallback(async () => {
     setError('');
     try {

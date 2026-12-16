@@ -1,4 +1,5 @@
-// Capa "service": reglas de negocio sobre los alumnos.
+/** @fileoverview Capa "service": reglas de negocio sobre los alumnos. */
+
 const notificar = require('./notificaciones.service');
 const httpError = require('../utils/httpError');
 const alumnos = require('../models/alumnos.model');
@@ -9,13 +10,19 @@ const { situacionDe } = require('./planes.service');
 const { hoy, semanaDelPlan, edadDe } = require('../utils/fechas');
 const { progresoDe } = require('../utils/progreso');
 
-// El profesor tiene que tener membresía ACTIVA (se lee de la base, no del token)
+/**
+ * El profesor tiene que tener membresía ACTIVA (se lee de la base, no del token)
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @returns {Promise<number>} Id de su agrupación.
+ * @throws {Error} 403 si no tiene membresía activa.
+ */
 async function agrupacionDe(usuarioId) {
   const m = await membresias.buscarVigentePorUsuario(usuarioId);
   if (!m || m.estado !== 'activa') throw httpError(403, 'Primero tenés que ser parte de una agrupación');
   return m.agrupacionId;
 }
 
+/** Adapta una fila de alumno a los nombres que usa el front. */
 const formato = (f) => ({
   id: f.id, nombre: f.nombre, email: f.email,
   entrenadorId: f.entrenador_id, entrenadorNombre: f.entrenador_nombre || null,
@@ -23,6 +30,11 @@ const formato = (f) => ({
   archivadoEn: f.archivado_en ? f.archivado_en.slice(0, 10) : null,
 });
 
+/**
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {'mios'|'sin-asignar'|'archivados'} [vista]
+ * @returns {Promise<object[]>}
+ */
 async function listar(usuarioId, vista) {
   const agrupacionId = await agrupacionDe(usuarioId);
   const filas = vista === 'sin-asignar' ? await alumnos.listarSinAsignar(agrupacionId)
@@ -33,7 +45,11 @@ async function listar(usuarioId, vista) {
   return lista;
 }
 
-// El plan que le corresponde hoy al alumno (en curso, o el próximo programado), en una línea
+/**
+ * El plan que le corresponde hoy al alumno (en curso, o el próximo programado), en una línea
+ * @param {number} alumnoId
+ * @returns {Promise<?object>}
+ */
 async function resumenPlan(alumnoId) {
   const h = hoy();
   const planes = (await plantillas.listarPlanesDeAlumno(alumnoId)).filter((p) => p.estado === 'activo');
@@ -43,6 +59,12 @@ async function resumenPlan(alumnoId) {
   return { nombre: p.nombre, situacion: enCurso ? 'en_curso' : 'programado', semana: enCurso ? semanaDelPlan(p.fecha_inicio, h) : null, fechaInicio: p.fecha_inicio, progreso: enCurso ? progresoDe(await seguimiento.progresoDePlan(p.id)) : null };
 }
 
+/**
+ * El profe toma un alumno sin asignar.
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} alumnoId
+ * @throws {Error} 404 o 409.
+ */
 async function asignarme(usuarioId, alumnoId) {
   const a = await alumnos.buscar(alumnoId, await agrupacionDe(usuarioId));
   if (!a) throw httpError(404, 'Alumno no encontrado');
@@ -52,7 +74,11 @@ async function asignarme(usuarioId, alumnoId) {
   await notificar.alumnoAsignado(a.id, usuarioId);
 }
 
-// El profesor deja al alumno: vuelve al panel general
+/**
+ * El profesor deja al alumno: vuelve al panel general
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} alumnoId
+ */
 async function soltar(usuarioId, alumnoId) {
   const a = await alumnos.buscar(alumnoId, await agrupacionDe(usuarioId));
   if (!a || a.entrenador_id !== usuarioId) throw httpError(404, 'Ese alumno no es tuyo');
@@ -60,8 +86,12 @@ async function soltar(usuarioId, alumnoId) {
   await notificar.alumnoDesvinculado(a.id, usuarioId);
 }
 
-// Archivar: el alumno deja de verse en las pantallas principales y no ocupa cupo, pero no se borra nada.
-// Puede archivarlo su profe, cualquier profe si está sin asignar, o la persona dueña.
+/**
+ * Archivar: el alumno deja de verse en las pantallas principales y no ocupa cupo, pero no se borra nada.
+ * Puede archivarlo su profe, cualquier profe si está sin asignar, o la persona dueña.
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} alumnoId
+ */
 async function archivar(usuarioId, alumnoId) {
   const m = await membresias.buscarVigentePorUsuario(usuarioId);
   if (!m || m.estado !== 'activa') throw httpError(403, 'Primero tenés que ser parte de una agrupación');
@@ -74,7 +104,12 @@ async function archivar(usuarioId, alumnoId) {
   await alumnos.archivar(alumnoId, usuarioId);
 }
 
-// Desarchivar: vuelve a la pantalla principal con el mismo profe de antes. Necesita un cupo libre.
+/**
+ * Desarchivar: vuelve a la pantalla principal con el mismo profe de antes. Necesita un cupo libre.
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} alumnoId
+ * @throws {Error} 409 si no hay cupo libre.
+ */
 async function desarchivar(usuarioId, alumnoId) {
   const agrupacionId = await agrupacionDe(usuarioId);
   const a = await alumnos.buscar(alumnoId, agrupacionId);
@@ -87,7 +122,12 @@ async function desarchivar(usuarioId, alumnoId) {
   await alumnos.desarchivar(alumnoId);
 }
 
-// La cuota la marca a mano el profesor asignado
+/**
+ * La cuota la marca a mano el profesor asignado
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} alumnoId
+ * @param {'al_dia'|'vencida'} estado
+ */
 async function marcarCuota(usuarioId, alumnoId, estado) {
   if (!['al_dia', 'vencida'].includes(estado)) throw httpError(400, 'Estado de cuota inválido');
   const a = await alumnos.buscar(alumnoId, await agrupacionDe(usuarioId));
@@ -96,8 +136,11 @@ async function marcarCuota(usuarioId, alumnoId, estado) {
   await alumnos.marcarCuota(alumnoId, estado);
 }
 
-// Ficha del alumno: solo para su profesor asignado (incluye datos de salud, que no ve nadie más)
-// Promedio de peso por mes (YYYY-MM), del más viejo al más nuevo. Así el profe ve la tendencia sin ruido diario.
+/**
+ * Promedio de peso por mes (YYYY-MM), del más viejo al más nuevo. Así el profe ve la tendencia sin ruido diario.
+ * @param {object[]} registros - Registros de medidas.
+ * @returns {Array<{mes: string, kg: number, registros: number}>}
+ */
 function pesosPorMes(registros) {
   const meses = new Map();
   for (const r of registros) {
@@ -113,6 +156,12 @@ function pesosPorMes(registros) {
     .sort((x, y) => x.mes.localeCompare(y.mes));
 }
 
+/**
+ * Ficha del alumno: solo para su profesor asignado (incluye datos de salud, que no ve nadie más)
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {number} alumnoId
+ * @returns {Promise<object>}
+ */
 async function ficha(usuarioId, alumnoId) {
   const agrupacionId = await agrupacionDe(usuarioId);
   const a = await alumnos.datosFicha(alumnoId, agrupacionId);
@@ -137,7 +186,12 @@ async function ficha(usuarioId, alumnoId) {
   };
 }
 
-// Lo que completaron y comentaron los alumnos de este profesor
+/**
+ * Lo que completaron y comentaron los alumnos de este profesor
+ * @param {number} usuarioId - Id del usuario logueado (viene del token).
+ * @param {boolean} soloConComentario
+ * @returns {Promise<object[]>}
+ */
 async function seguimientoGeneral(usuarioId, soloConComentario) {
   await agrupacionDe(usuarioId);
   return (await alumnos.seguimientoDe(usuarioId, soloConComentario)).map((r) => ({

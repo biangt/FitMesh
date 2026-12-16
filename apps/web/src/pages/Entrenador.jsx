@@ -1,3 +1,5 @@
+/** @fileoverview Pantalla principal del profesor. */
+
 import { useState } from 'react';
 import Alumnos from '../components/Alumnos.jsx';
 import DatosAgrupacion from '../components/DatosAgrupacion.jsx';
@@ -10,11 +12,19 @@ import Solicitudes from '../components/Solicitudes.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { fechaCorta } from '../utils/formato.js';
 
+/**
+ * Panel del profe: cabecera, pestañas y la sección elegida.
+ * @returns {JSX.Element}
+ */
 export default function Entrenador() {
   const { usuario, logout } = useAuth();
   const esDueno = usuario.membresia?.esDueno;
   const [tab, setTab] = useState('mios');
   const [reinicio, setReinicio] = useState(0); // tocar la pestaña activa vuelve a su pantalla principal
+  /**
+   * Cambia de pestaña y reinicia su contenido.
+   * @param {string} clave
+   */
   const irA = (clave) => { setTab(clave); setReinicio((n) => n + 1); };
 
   const pestanas = [

@@ -1,9 +1,11 @@
-// Capa "route": solo el superadmin gestiona agrupaciones.
+/** @fileoverview Capa "route": solo el superadmin gestiona agrupaciones. */
+
 const { Router } = require('express');
 const controller = require('../controllers/agrupaciones.controller');
 const { requireAuth } = require('../middlewares/auth');
 const { requireRole } = require('../middlewares/roles');
 
+/** @type {import('express').Router} */
 const router = Router();
 
 router.use(requireAuth, requireRole('superadmin'));

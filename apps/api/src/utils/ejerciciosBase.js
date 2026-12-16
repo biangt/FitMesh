@@ -1,4 +1,9 @@
-// Biblioteca inicial de ejercicios de running. Cada agrupación recibe una copia que luego puede ampliar.
+/** @fileoverview Biblioteca inicial de ejercicios de running. Cada agrupación recibe una copia que luego puede ampliar. */
+
+/**
+ * Cada fila es [categoria, nombre, descripcion].
+ * @type {Array<[string, string, string]>}
+ */
 const BASE = [
   ['correr', 'Entrada en calor', 'Trote muy suave y movilidad para empezar.'],
   ['correr', 'Trote suave', 'Ritmo cómodo, se puede conversar.'],
@@ -21,6 +26,7 @@ const BASE = [
   ['fuerza', 'Planchas', 'Isométricos de core.'],
 ];
 
+/** Categorías válidas de un ejercicio. */
 const CATEGORIAS = ['correr', 'complementario', 'fuerza'];
 
 module.exports = { BASE, CATEGORIAS };

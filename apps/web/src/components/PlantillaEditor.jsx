@@ -1,18 +1,38 @@
+/** @fileoverview Editor de plantillas y de planes de alumnos. */
+
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { estiloBoton, estiloInput, estiloTextarea } from './AuthLayout.jsx';
 import { useConfirmar } from './Confirmar.jsx';
 
+/** AAAA-MM-DD a DD/MM/AAAA. */
 const fmtFecha = (f) => (f ? f.split('-').reverse().join('/') : '');
+/** Día nuevo, sin ejercicios. */
 const diaVacio = () => ({ titulo: '', esDescanso: false, bloques: [] });
+/**
+ * Bloque de ejercicio nuevo.
+ * @param {number} ejercicioId
+ */
 const bloqueVacio = (ejercicioId) => ({
   ejercicioId, series: '', cantidad: '', unidad: 'min', descansoSeg: '', intensidad: '', indicaciones: '',
 });
 const chico = 'rounded-xl border border-lavanda bg-white px-2 py-1.5 text-sm outline-none focus:border-violeta w-full';
 
-// Editor de una plantilla: 4 semanas, cada una con sus días ("Día 1", "Día 2"...) y bloques de ejercicios.
+/**
+ * Texto visible de cada situación de un plan.
+ * Editor de una plantilla: 4 semanas, cada una con sus días ("Día 1", "Día 2"...) y bloques de ejercicios.
+ */
 const ETIQUETAS = { borrador: 'Borrador', programado: 'Programado', en_curso: 'En curso', terminado: 'Terminado', finalizado: 'Finalizado', cancelado: 'Cancelado' };
 
+/**
+ * @param {object} props
+ * @param {number} props.id - Plantilla o plan a editar.
+ * @param {function(): void} props.alVolver
+ * @param {string} [props.base='/plantillas'] - Ruta de la API.
+ * @param {string} [props.clave='plantilla'] - Nombre del objeto en la respuesta.
+ * @param {string} [props.fechaSugerida]
+ * @returns {?JSX.Element}
+ */
 export default function PlantillaEditor({ id, alVolver, base = '/plantillas', clave = 'plantilla', fechaSugerida }) {
   const [plan, setPlan] = useState(null);
   const [ejercicios, setEjercicios] = useState([]);
@@ -30,7 +50,11 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
 
   if (!plan) return error ? <p className="text-naranja text-sm">{error}</p> : null;
 
-  // Cambia un dato y avisa que hay cambios sin guardar
+  /**
+   * Modifica una copia del plan y marca que hay cambios sin guardar.
+   * Cambia un dato y avisa que hay cambios sin guardar
+   * @param {function(object): void} fn
+   */
   const editar = (fn) => {
     setPlan((anterior) => {
       const copia = structuredClone(anterior);
@@ -39,16 +63,26 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
     });
     setGuardado(false);
   };
+  /** Días de la semana que se está viendo. */
   const diasDe = (p) => p.semanas.find((s) => s.semana === semana).dias;
 
+  /** Funciones para agregar, quitar y cambiar días y bloques (i = día, j = bloque). */
   const agregarDia = () => editar((p) => { if (diasDe(p).length < 7) diasDe(p).push(diaVacio()); });
+  /** Quita un día. */
   const quitarDia = (i) => editar((p) => diasDe(p).splice(i, 1));
+  /** Cambia un campo de un día. */
   const cambiarDia = (i, campo, valor) => editar((p) => { diasDe(p)[i][campo] = valor; });
+  /** Agrega un bloque a un día. */
   const agregarBloque = (i) => editar((p) => diasDe(p)[i].bloques.push(bloqueVacio(ejercicios[0]?.id)));
+  /** Quita un bloque. */
   const quitarBloque = (i, j) => editar((p) => diasDe(p)[i].bloques.splice(j, 1));
+  /** Cambia un campo de un bloque. */
   const cambiarBloque = (i, j, campo, valor) => editar((p) => { diasDe(p)[i].bloques[j][campo] = valor; });
 
-  // Copia los días de la semana actual a otra(s). Reemplaza lo que hubiera ahí.
+  /**
+   * Copia los días de la semana actual a otra(s). Reemplaza lo que hubiera ahí.
+   * @param {number[]} destinos
+   */
   async function copiarSemana(destinos) {
     const donde = destinos.length === 1 ? `la semana ${destinos[0]}` : 'las otras semanas';
     if (!await confirmar({ titulo: '¿Copiar esta semana?', texto: `Esto reemplaza el contenido de ${donde}.`, boton: 'Copiar y reemplazar' })) return;
@@ -58,6 +92,7 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
     });
   }
 
+  /** Guarda la plantilla o plan en la API. */
   async function guardar() {
     setError('');
     try {
@@ -72,8 +107,13 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
     }
   }
 
-  // Acciones de un plan de alumno: asignar (activar), finalizar, descartar/cancelar
-  // "confirmacion" = { titulo, texto, boton } para pedir confirmación dentro del sistema antes de actuar
+  /**
+   * Acciones de un plan de alumno: asignar (activar), finalizar, descartar/cancelar
+   * "confirmacion" = { titulo, texto, boton } para pedir confirmación dentro del sistema antes de actuar
+   * @param {string} ruta - activar, finalizar o cancelar.
+   * @param {object} body
+   * @param {{titulo: string, texto: string, boton: string}} [confirmacion]
+   */
   async function accionPlan(ruta, body, confirmacion) {
     if (confirmacion && !await confirmar({ ...confirmacion, peligro: true })) return;
     setError('');
@@ -91,7 +131,10 @@ export default function PlantillaEditor({ id, alVolver, base = '/plantillas', cl
     }
   }
 
-  // El alumno ya tiene otro plan en esas fechas: ofrecemos las salidas, sin dejar al profe con un error suelto
+  /**
+   * El alumno ya tiene otro plan en esas fechas: ofrecemos las salidas, sin dejar al profe con un error suelto
+   * @param {object} datos - choque, sugerenciaDespues y sugerenciaFinalizando.
+   */
   async function resolverChoque({ choque, sugerenciaDespues, sugerenciaFinalizando }) {
     const enCurso = choque.situacion === 'en_curso';
     const opciones = [{ valor: 'despues', texto: `Empezar este plan el ${fmtFecha(sugerenciaDespues)}, cuando termine` }];

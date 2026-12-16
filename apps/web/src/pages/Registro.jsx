@@ -1,3 +1,5 @@
+/** @fileoverview Pantalla de creación de cuenta. */
+
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import AuthLayout, { estiloBoton, estiloInput } from '../components/AuthLayout.jsx';
@@ -5,6 +7,7 @@ import NuevaContrasena from '../components/NuevaContrasena.jsx';
 import { destinoPara, useAuth } from '../context/AuthContext.jsx';
 import { contrasenaValida } from '../utils/password.js';
 
+/** @returns {JSX.Element} */
 export default function Registro() {
   const { usuario, registrar } = useAuth();
   const navigate = useNavigate();
@@ -16,8 +19,10 @@ export default function Registro() {
 
   if (usuario) return <Navigate to={destinoPara(usuario)} replace />;
 
+  /** Devuelve el onChange de un campo. */
   const cambiar = (campo) => (e) => setF({ ...f, [campo]: e.target.value });
 
+  /** @param {React.FormEvent} e */
   async function enviar(e) {
     e.preventDefault();
     setError('');
@@ -35,6 +40,7 @@ export default function Registro() {
     }
   }
 
+  /** Botón para elegir alumno o profesor. */
   const botonRol = (valor, texto) => (
     <button type="button" onClick={() => setRol(valor)}
       className={`flex-1 rounded-full py-2 text-sm font-medium border ${rol === valor ? 'bg-violeta text-crema border-violeta' : 'border-lavanda text-gris'}`}>

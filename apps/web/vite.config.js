@@ -1,7 +1,10 @@
+/** @fileoverview Configuración de Vite: plugins de React y Tailwind, puertos y proxy hacia la API. */
+
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+/** Configuración de Vite. */
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {

@@ -1,6 +1,9 @@
-// Funciones para hablar con la API. Todo lo que empieza con /api lo reenvía Vite al puerto 3000.
+/** @fileoverview Funciones para hablar con la API. Todo lo que empieza con /api lo reenvía Vite al puerto 3000. */
+
+/** Clave de localStorage donde se guarda la sesión. */
 const CLAVE = 'fitmesh_sesion';
 
+/** @returns {?{token: string, usuario: object}} */
 export function leerSesion() {
   try {
     return JSON.parse(localStorage.getItem(CLAVE)) || null;
@@ -9,6 +12,7 @@ export function leerSesion() {
   }
 }
 
+/** @param {?object} sesion - null la borra. */
 export function guardarSesion(sesion) {
   try {
     if (sesion) localStorage.setItem(CLAVE, JSON.stringify(sesion));
@@ -18,6 +22,13 @@ export function guardarSesion(sesion) {
   }
 }
 
+/**
+ * Hace un pedido a la API, agregando el token si hay sesión.
+ * @param {string} ruta - Sin el prefijo /api.
+ * @param {{method?: string, body?: object}} [opciones]
+ * @returns {Promise<object>} La respuesta JSON.
+ * @throws {Error} Con status, codigo y datos.
+ */
 export async function api(ruta, { method = 'GET', body } = {}) {
   const sesion = leerSesion();
   let res;

@@ -1,17 +1,31 @@
-// Capa "model": consultas para los avisos automáticos (los que no dependen de una acción de una persona).
+/** @fileoverview Capa "model": consultas para los avisos automáticos (los que no dependen de una acción de una persona). */
+
 const db = require('../config/db');
 
-// Devuelve true si la clave es nueva (hay que enviar) y la deja anotada; false si ese aviso ya salió.
+/**
+ * Devuelve true si la clave es nueva (hay que enviar) y la deja anotada; false si ese aviso ya salió.
+ * @param {string} clave - Identificador único del aviso.
+ * @returns {Promise<boolean>}
+ */
 async function reservar(clave) {
   const r = await db.prepare('INSERT OR IGNORE INTO avisos_enviados (clave) VALUES (?)').run(clave);
   return r.changes === 1;
 }
 
+/**
+ * Agrupaciones que tienen fecha de vencimiento.
+ * @returns {Promise<object[]>}
+ */
 async function agrupacionesConVencimiento() {
   return db.prepare('SELECT id, nombre, estado, vence_el, dias_gracia FROM agrupaciones WHERE vence_el IS NOT NULL').all();
 }
 
-// Planes activos que terminan entre hoy y la fecha límite
+/**
+ * Planes activos que terminan entre hoy y la fecha límite
+ * @param {string} desde - AAAA-MM-DD.
+ * @param {string} hasta - AAAA-MM-DD.
+ * @returns {Promise<object[]>}
+ */
 async function planesPorTerminar(desde, hasta) {
   return db
     .prepare(
@@ -22,7 +36,10 @@ async function planesPorTerminar(desde, hasta) {
     .all(desde, hasta);
 }
 
-// Agrupaciones no suspendidas a mano, con alumnos activos y límite (plan + cupos extra vigentes)
+/**
+ * Agrupaciones no suspendidas a mano, con alumnos activos y límite (plan + cupos extra vigentes)
+ * @returns {Promise<object[]>}
+ */
 async function ocupacionDeCupos() {
   return db
     .prepare(

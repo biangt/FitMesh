@@ -1,9 +1,15 @@
+/** @fileoverview Código de invitación y datos de la agrupación. */
+
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 
+/** Elige singular o plural según la cantidad. */
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-// Cartel del profesor con el código para sumar gente a la agrupación y cuántas personas hay hoy.
+/**
+ * Cartel del profesor con el código para sumar gente a la agrupación y cuántas personas hay hoy.
+ * @returns {?JSX.Element}
+ */
 export default function DatosAgrupacion() {
   const [datos, setDatos] = useState(null);
   const [copiado, setCopiado] = useState(false);
@@ -14,6 +20,7 @@ export default function DatosAgrupacion() {
 
   if (!datos) return null; // sin conexión o cargando: simplemente no se muestra
 
+  /** Copia el código al portapapeles. */
   async function copiar() {
     try {
       await navigator.clipboard.writeText(datos.codigoInvitacion);

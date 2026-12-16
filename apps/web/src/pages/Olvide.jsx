@@ -1,15 +1,21 @@
+/** @fileoverview Pantalla para pedir la recuperación de la contraseña. */
+
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthLayout, { estiloBoton, estiloInput } from '../components/AuthLayout.jsx';
 import { api } from '../services/api.js';
 
-// Paso 1 de recuperar la contraseña: se pide el email y se manda un link por mail.
+/**
+ * Paso 1 de recuperar la contraseña: se pide el email y se manda un link por mail.
+ * @returns {JSX.Element}
+ */
 export default function Olvide() {
   const [email, setEmail] = useState('');
   const [enviado, setEnviado] = useState(false);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  /** @param {React.FormEvent} e */
   async function enviar(e) {
     e.preventDefault();
     setError(''); setEnviando(true);

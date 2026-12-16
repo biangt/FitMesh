@@ -1,3 +1,5 @@
+/** @fileoverview Ficha completa de un alumno, vista por su profe. */
+
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { fechaCorta } from '../utils/formato.js';
@@ -7,15 +9,25 @@ import Buscador, { SinResultados } from './Buscador.jsx';
 import GraficoPeso from './GraficoPeso.jsx';
 import SesionesPorMes from './SesionesPorMes.jsx';
 
+/** Nombres de los meses. */
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** Convierte una fecha en "mes año". */
 const desdeTexto = (f) => (f ? `${MESES[Number(f.split('-')[1]) - 1]} ${f.split('-')[0]}` : '');
 
-// Ficha de un alumno (solo la ve su profe asignado): datos, salud, plan y sesiones con comentarios.
+/**
+ * Ficha de un alumno (solo la ve su profe asignado): datos, salud, plan y sesiones con comentarios.
+ * @param {object} props
+ * @param {{id: number}} props.alumno
+ * @param {function(): void} props.alVolver
+ * @param {function(): void} props.alAbrirPlanes
+ * @returns {?JSX.Element}
+ */
 export default function FichaAlumno({ alumno, alVolver, alAbrirPlanes }) {
   const [f, setF] = useState(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
 
+  /** Pide la ficha a la API. */
   const cargar = useCallback(async () => {
     try {
       setF(await api(`/alumnos/${alumno.id}/ficha`));
@@ -25,6 +37,7 @@ export default function FichaAlumno({ alumno, alVolver, alAbrirPlanes }) {
   }, [alumno.id]);
   useEffect(() => { cargar(); }, [cargar]);
 
+  /** Alterna la cuota entre al día y vencida. */
   async function cambiarCuota() {
     setError('');
     try {
@@ -38,6 +51,7 @@ export default function FichaAlumno({ alumno, alVolver, alAbrirPlanes }) {
   if (!f) return error ? <p className="text-naranja text-sm">{error}</p> : null;
   const a = f.alumno;
   const sesiones = filtrar(f.sesiones, q, (s) => [s.titulo, s.plan, s.comentario, s.estado === 'hecha' ? 'hecha' : 'omitida', fechaCorta(s.fecha)]);
+  /** Dibuja un recuadro con título, valor y dato extra. */
   const dato = (titulo, valor, extra) => (
     <div className="rounded-2xl border border-lavanda bg-lav-clara p-3">
       <p className="text-xs text-gris">{titulo}</p>

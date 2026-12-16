@@ -1,5 +1,14 @@
-// Avance del plan, aparte de su estado: "50% completado" con una barra.
-// progreso = { total, hechas, omitidas, porcentaje }. Si el plan no tiene sesiones de entrenamiento, no se muestra.
+/**
+ * @fileoverview Avance del plan, aparte de su estado: "50% completado" con una barra.
+ * progreso = { total, hechas, omitidas, porcentaje }. Si el plan no tiene sesiones de entrenamiento, no se muestra.
+ */
+
+/**
+ * @param {object} props
+ * @param {{total: number, hechas: number, omitidas: number, porcentaje: number}} props.progreso
+ * @param {boolean} [props.compacto=false]
+ * @returns {?JSX.Element}
+ */
 export default function BarraProgreso({ progreso, compacto = false }) {
   if (!progreso || !progreso.total) return null;
   const { total, hechas, omitidas, porcentaje } = progreso;

@@ -1,11 +1,18 @@
+/** @fileoverview Tarjeta que ofrece instalar la app (PWA). */
+
 import { useEffect, useState } from 'react';
 import { enAppInstalada, esIOS, instalar, puedeInstalarse, suscribirInstalacion } from '../utils/pwa.js';
 
+/** Clave de localStorage que recuerda el "Ahora no". */
 const CLAVE = 'fitmesh_instalar_oculto';
+/** Indica si la persona ya ocultó la tarjeta. */
 const leerOculto = () => { try { return localStorage.getItem(CLAVE) === '1'; } catch { return false; } };
 
-// Tarjeta "Instalá FitMesh en tu celular": botón en Android, instrucciones en iPhone.
-// No aparece si ya está instalada, si no se puede instalar o si el alumno tocó "Ahora no".
+/**
+ * Tarjeta "Instalá FitMesh en tu celular": botón en Android, instrucciones en iPhone.
+ * No aparece si ya está instalada, si no se puede instalar o si el alumno tocó "Ahora no".
+ * @returns {?JSX.Element}
+ */
 export default function InstalarApp() {
   const [, redibujar] = useState(0);
   const [oculto, setOculto] = useState(leerOculto);
@@ -16,6 +23,7 @@ export default function InstalarApp() {
   const ios = esIOS();
   if (!android && !ios) return null;
 
+  /** Esconde la tarjeta y lo recuerda. */
   function ocultar() {
     try { localStorage.setItem(CLAVE, '1'); } catch { /* si no deja guardar, se oculta solo en esta visita */ }
     setOculto(true);

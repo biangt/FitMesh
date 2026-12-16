@@ -1,12 +1,25 @@
-// Capa "model": es la ÚNICA que habla con la base de datos.
-// Acá solo hay consultas SQL; ninguna regla de negocio.
+/**
+ * @fileoverview Capa "model": es la ÚNICA que habla con la base de datos.
+ * Acá solo hay consultas SQL; ninguna regla de negocio.
+ */
+
 const db = require('../config/db');
 const membresias = require('./membresias.model');
 
+/**
+ * Usuario completo (incluye password_hash): solo para autenticar.
+ * @param {string} email
+ * @returns {Promise<object|undefined>}
+ */
 async function buscarPorEmail(email) {
   return db.prepare('SELECT * FROM usuarios WHERE email = ?').get(email);
 }
 
+/**
+ * Usuario sin contraseña, con su membresía vigente.
+ * @param {number} id
+ * @returns {Promise<object|undefined>}
+ */
 async function buscarPorId(id) {
   // No devolvemos password_hash: nadie fuera del login lo necesita
   const usuario = await db
@@ -18,6 +31,11 @@ async function buscarPorId(id) {
   return usuario;
 }
 
+/**
+ * Crea un usuario.
+ * @param {{nombre: string, email: string, passwordHash: string, rol: string}} datos
+ * @returns {Promise<object>}
+ */
 async function crear({ nombre, email, passwordHash, rol }) {
   const resultado = await db
     .prepare(
@@ -28,10 +46,14 @@ async function crear({ nombre, email, passwordHash, rol }) {
   return buscarPorId(resultado.lastInsertRowid);
 }
 
-// Registro de la persona dueña de una agrupación, TODO junto en una transacción:
-//   1) "gasta" el código de dueño (queda en NULL), 2) crea el usuario, 3) lo hace dueño.
-// Si algo falla (por ejemplo, el email ya existe), no se guarda nada y el código sigue sirviendo.
-// Si el código ya lo había canjeado otra persona, el paso 1 no cambia ninguna fila y devolvemos null.
+/**
+ * Registro de la persona dueña de una agrupación, TODO junto en una transacción:
+ *   1) "gasta" el código de dueño (queda en NULL), 2) crea el usuario, 3) lo hace dueño.
+ * Si algo falla (por ejemplo, el email ya existe), no se guarda nada y el código sigue sirviendo.
+ * Si el código ya lo había canjeado otra persona, el paso 1 no cambia ninguna fila y devolvemos null.
+ * @param {{nombre: string, email: string, passwordHash: string, agrupacionId: number}} datos
+ * @returns {Promise<?object>}
+ */
 async function crearComoDueno({ nombre, email, passwordHash, agrupacionId }) {
   const registrar = db.transaction(async () => {
     const gastado = await db

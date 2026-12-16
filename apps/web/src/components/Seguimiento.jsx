@@ -1,10 +1,15 @@
+/** @fileoverview Sesiones que marcaron los alumnos del profe. */
+
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
 import Buscador, { SinResultados } from './Buscador.jsx';
 import SesionesPorMes from './SesionesPorMes.jsx';
 
-// Pestaña "Seguimiento": lo que completaron y comentaron los alumnos del profe.
+/**
+ * Pestaña "Seguimiento": lo que completaron y comentaron los alumnos del profe.
+ * @returns {?JSX.Element}
+ */
 export default function Seguimiento() {
   const [lista, setLista] = useState(null);
   const [soloComentarios, setSolo] = useState(false);

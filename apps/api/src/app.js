@@ -1,3 +1,5 @@
+/** @fileoverview Arma la aplicación Express: middlewares, rutas de la API y, si existe, la web compilada. */
+
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
@@ -6,6 +8,7 @@ const { corsOrigin, webDist, trustProxy } = require('./config/env');
 const routes = require('./routes');
 const { notFound, errorHandler } = require('./middlewares/errorHandler');
 
+/** @type {import('express').Express} */
 const app = express();
 
 if (trustProxy) app.set('trust proxy', trustProxy === 'true' ? 1 : Number(trustProxy) || trustProxy);

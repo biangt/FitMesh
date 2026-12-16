@@ -1,10 +1,12 @@
-// Capa "route": planes individuales de los alumnos (los maneja su profesor asignado).
+/** @fileoverview Capa "route": planes individuales de los alumnos (los maneja su profesor asignado). */
+
 const { Router } = require('express');
 const c = require('../controllers/planes.controller');
 const { requireAuth } = require('../middlewares/auth');
 const { requireAgrupacionActiva } = require('../middlewares/agrupacionActiva');
 const { requireRole } = require('../middlewares/roles');
 
+/** @type {import('express').Router} */
 const router = Router();
 router.use(requireAuth, requireRole('entrenador'), requireAgrupacionActiva);
 

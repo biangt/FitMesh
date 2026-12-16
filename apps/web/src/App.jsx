@@ -1,3 +1,5 @@
+/** @fileoverview Componente raíz: define las rutas de la aplicación y quién puede entrar a cada una. */
+
 import { Navigate, Route, Routes } from 'react-router-dom';
 import RutaProtegida from './components/RutaProtegida.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
@@ -15,6 +17,7 @@ import { iniciarPWA } from './utils/pwa.js';
 
 iniciarPWA(); // service worker + aviso de "instalable" (una sola vez al abrir la app)
 
+/** @returns {JSX.Element} */
 export default function App() {
   return (
     <AuthProvider>

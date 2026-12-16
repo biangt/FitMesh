@@ -1,13 +1,20 @@
-// Capa de acceso a PostgreSQL. Mantiene la misma "forma" que usábamos con SQLite
-// (db.prepare(sql).get/all/run y db.transaction), pero ahora TODO es asíncrono: hay que usar await.
+/**
+ * @fileoverview Capa de acceso a PostgreSQL. Mantiene la misma "forma" que usábamos con SQLite
+ * (db.prepare(sql).get/all/run y db.transaction), pero ahora TODO es asíncrono: hay que usar await.
+ */
+
 const { AsyncLocalStorage } = require('async_hooks');
 const { Pool, types } = require('pg');
 const { databaseUrl, databaseSsl } = require('./env');
 
-// Postgres devuelve COUNT/SUM (bigint) y AVG (numeric) como texto; los pasamos a número de JavaScript.
+/**
+ * Convierte bigint (20) y numeric (1700) a número.
+ * Postgres devuelve COUNT/SUM (bigint) y AVG (numeric) como texto; los pasamos a número de JavaScript.
+ */
 types.setTypeParser(20, (v) => parseInt(v, 10));
 types.setTypeParser(1700, (v) => parseFloat(v));
 
+/** Conjunto (pool) de conexiones a PostgreSQL, máximo 10. */
 const pool = new Pool({
   connectionString: databaseUrl,
   ssl: databaseSsl ? { rejectUnauthorized: false } : undefined,
@@ -15,11 +22,17 @@ const pool = new Pool({
 });
 pool.on('error', (e) => console.error('Error en una conexión inactiva de la base:', e.message));
 
-// Dentro de una transacción, todas las consultas deben usar LA MISMA conexión.
-// AsyncLocalStorage "recuerda" cuál es mientras dure la transacción, así los models no se enteran.
+/**
+ * Dentro de una transacción, todas las consultas deben usar LA MISMA conexión.
+ * AsyncLocalStorage "recuerda" cuál es mientras dure la transacción, así los models no se enteran.
+ */
 const contexto = new AsyncLocalStorage();
 
-// Los SQL del proyecto usan ? como parámetro; Postgres usa $1, $2, ... (se ignoran los ? dentro de textos entre comillas)
+/**
+ * Los SQL del proyecto usan ? como parámetro; Postgres usa $1, $2, ... (se ignoran los ? dentro de textos entre comillas)
+ * @param {string} sql - Consulta con parámetros ?.
+ * @returns {string} La misma consulta con $1, $2, ...
+ */
 function aPostgres(sql) {
   let n = 0;
   let enTexto = false;
@@ -31,8 +44,12 @@ function aPostgres(sql) {
   return salida;
 }
 
-// Tablas que tienen columna "id": a un INSERT en ellas le pedimos el id nuevo (equivale a lastInsertRowid)
+/** Tablas que tienen columna "id": a un INSERT en ellas le pedimos el id nuevo (equivale a lastInsertRowid) */
 let tablasConId;
+/**
+ * Averigua una sola vez qué tablas tienen columna id.
+ * @returns {Promise<Set<string>>} Nombres de esas tablas.
+ */
 async function cargarTablasConId() {
   if (!tablasConId) {
     const r = await pool.query(
@@ -44,11 +61,22 @@ async function cargarTablasConId() {
   return tablasConId;
 }
 
+/**
+ * Ejecuta la consulta en la conexión de la transacción actual o, si no hay, en el pool.
+ * @param {string} sql - Consulta ya en formato Postgres.
+ * @param {Array} [params] - Valores de los parámetros.
+ * @returns {Promise<import('pg').QueryResult>}
+ */
 async function ejecutar(sql, params) {
   const cliente = contexto.getStore()?.cliente || pool;
   return cliente.query(sql, params);
 }
 
+/**
+ * Prepara una consulta para usarla con all (todas las filas), get (la primera) o run (modificar).
+ * @param {string} sqlOriginal - SQL con parámetros ?.
+ * @returns {{all: Function, get: Function, run: Function}}
+ */
 function prepare(sqlOriginal) {
   return {
     async all(...params) {
@@ -75,8 +103,12 @@ function prepare(sqlOriginal) {
   };
 }
 
-// db.transaction(async () => { ... })  devuelve una función; al llamarla se ejecuta TODO o NADA.
-// Si ya estamos dentro de una transacción, se une a ella.
+/**
+ * db.transaction(async () => { ... })  devuelve una función; al llamarla se ejecuta TODO o NADA.
+ * Si ya estamos dentro de una transacción, se une a ella.
+ * @param {Function} fn - Función asíncrona con las consultas.
+ * @returns {Function} Función que al llamarse ejecuta fn dentro de la transacción.
+ */
 function transaction(fn) {
   return async (...args) => {
     if (contexto.getStore()) return fn(...args);
@@ -95,9 +127,11 @@ function transaction(fn) {
   };
 }
 
-// Varias sentencias seguidas (migraciones) o una consulta suelta
+/** Varias sentencias seguidas (migraciones) o una consulta suelta */
 const exec = (sql) => ejecutar(sql);
+/** Ejecuta una consulta escrita con ? sin prepararla aparte. */
 const query = (sql, params) => ejecutar(aPostgres(sql), params);
+/** Cierra todas las conexiones del pool. */
 const cerrar = () => pool.end();
 
 module.exports = { prepare, transaction, exec, query, cerrar, pool };

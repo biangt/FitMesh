@@ -1,12 +1,17 @@
+/** @fileoverview Ventana de confirmación reutilizable. */
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// Ventana de confirmación PROPIA del sistema (reemplaza al window.confirm del navegador, que se ve ajeno).
-// Uso:
-//   const [confirmar, dialogo] = useConfirmar();
-//   if (!(await confirmar({ titulo: '¿Eliminar?', texto: '…', boton: 'Eliminar', peligro: true }))) return;
-//   ...y en el JSX: {dialogo}
-// "opciones" permite mostrar varias salidas (por ejemplo, cuando dos planes se cruzan): confirmar({ opciones: [{ valor, texto }] })
-// devuelve el valor elegido, o null si cancela.
+/**
+ * Ventana de confirmación PROPIA del sistema (reemplaza al window.confirm del navegador, que se ve ajeno).
+ * Uso:
+ *   const [confirmar, dialogo] = useConfirmar();
+ *   if (!(await confirmar({ titulo: '¿Eliminar?', texto: '…', boton: 'Eliminar', peligro: true }))) return;
+ *   ...y en el JSX: {dialogo}
+ * "opciones" permite mostrar varias salidas (por ejemplo, cuando dos planes se cruzan): confirmar({ opciones: [{ valor, texto }] })
+ * devuelve el valor elegido, o null si cancela.
+ * @returns {[function(object): Promise<*>, ?JSX.Element]} La función para preguntar y el diálogo a dibujar.
+ */
 export function useConfirmar() {
   const [pedido, setPedido] = useState(null);
 
@@ -14,6 +19,7 @@ export function useConfirmar() {
     (datos) => new Promise((resolver) => setPedido({ ...datos, resolver })),
     []
   );
+  /** Cierra el diálogo y entrega la respuesta. */
   const cerrar = (resultado) => {
     pedido?.resolver(resultado);
     setPedido(null);
@@ -23,6 +29,13 @@ export function useConfirmar() {
   return [confirmar, dialogo];
 }
 
+/**
+ * La ventana: se cierra con Escape o tocando afuera.
+ * @param {object} props
+ * @param {object} props.pedido - titulo, texto, boton, cancelar, peligro y opciones.
+ * @param {function(*): void} props.alCerrar
+ * @returns {JSX.Element}
+ */
 function Dialogo({ pedido, alCerrar }) {
   const { titulo, texto, boton = 'Aceptar', cancelar = 'Cancelar', peligro, opciones } = pedido;
   const primero = useRef(null);

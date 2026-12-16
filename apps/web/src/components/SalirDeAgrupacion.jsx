@@ -1,3 +1,5 @@
+/** @fileoverview Opción para dejar la agrupación. */
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useConfirmar } from './Confirmar.jsx';
@@ -5,7 +7,10 @@ import { destinoPara, useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { limpiarDatosOffline } from '../utils/pwa.js';
 
-// Botón discreto al pie para dejar la agrupación (alumnos y profesores). La persona dueña no puede: ve un aviso.
+/**
+ * Botón discreto al pie para dejar la agrupación (alumnos y profesores). La persona dueña no puede: ve un aviso.
+ * @returns {?JSX.Element}
+ */
 export default function SalirDeAgrupacion() {
   const { usuario, actualizarUsuario } = useAuth();
   const navigate = useNavigate();
@@ -25,6 +30,7 @@ export default function SalirDeAgrupacion() {
 
   const esAlumno = usuario.rol === 'atleta';
 
+  /** Pide confirmación, deja la agrupación y redirige. */
   async function salir() {
     setError('');
     const ok = await confirmar({

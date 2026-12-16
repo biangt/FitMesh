@@ -1,8 +1,11 @@
+/** @fileoverview Planes de un alumno: listado y creación desde una plantilla. */
+
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import BarraProgreso from './BarraProgreso.jsx';
 import PlantillaEditor from './PlantillaEditor.jsx';
 
+/** Secciones de la lista: [situacion, título]. */
 const SECCIONES = [
   ['en_curso', 'En curso'],
   ['programado', 'Programados'],
@@ -10,9 +13,16 @@ const SECCIONES = [
   ['terminado', 'Anteriores'],
 ];
 
+/** AAAA-MM-DD a DD/MM/AAAA. */
 const fmt = (f) => (f ? f.split('-').reverse().join('/') : '');
 
-// Planes de un alumno: en curso, programados, borradores y anteriores. Desde acá se abre uno o se crea uno nuevo.
+/**
+ * Planes de un alumno: en curso, programados, borradores y anteriores. Desde acá se abre uno o se crea uno nuevo.
+ * @param {object} props
+ * @param {{id: number, nombre: string}} props.alumno
+ * @param {function(): void} props.alVolver
+ * @returns {?JSX.Element}
+ */
 export default function PlanAlumno({ alumno, alVolver }) {
   const [datos, setDatos] = useState(null); // { alumno, planes, sugerenciaInicio }
   const [plantillas, setPlantillas] = useState([]);
@@ -20,6 +30,7 @@ export default function PlanAlumno({ alumno, alVolver }) {
   const [abierto, setAbierto] = useState(null); // id del plan que se está editando
   const [error, setError] = useState('');
 
+  /** Pide a la vez los planes del alumno y las plantillas. */
   const cargar = useCallback(async () => {
     try {
       const [d, p] = await Promise.all([api(`/planes/alumno/${alumno.id}`), api('/plantillas')]);
@@ -33,6 +44,10 @@ export default function PlanAlumno({ alumno, alVolver }) {
 
   useEffect(() => { cargar(); }, [cargar]);
 
+  /**
+   * Crea un plan copiando la plantilla elegida y lo abre.
+   * @param {React.FormEvent} e
+   */
   async function crear(e) {
     e.preventDefault();
     setError('');

@@ -1,14 +1,20 @@
+/** @fileoverview Pantalla que se muestra cuando la agrupación está suspendida. */
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PantallaBase from '../components/PantallaBase.jsx';
 import { destinoPara, useAuth } from '../context/AuthContext.jsx';
 
-// Pantalla que ven profes y alumnos cuando su agrupación está suspendida.
+/**
+ * Pantalla que ven profes y alumnos cuando su agrupación está suspendida.
+ * @returns {JSX.Element}
+ */
 export default function Suspendida() {
   const { usuario, refrescar } = useAuth();
   const navigate = useNavigate();
   const [mensaje, setMensaje] = useState('');
 
+  /** Vuelve a consultar si ya la reactivaron. */
   async function reintentar() {
     setMensaje('');
     try {

@@ -1,10 +1,15 @@
+/** @fileoverview Historial de sesiones del alumno. */
+
 import { useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
 import { fechaCorta, mesYAnio } from '../utils/formato.js';
 import Buscador, { SinResultados } from './Buscador.jsx';
 
-// Pestaña "Historial": las sesiones ya marcadas, agrupadas por mes, con los comentarios.
+/**
+ * Pestaña "Historial": las sesiones ya marcadas, agrupadas por mes, con los comentarios.
+ * @returns {?JSX.Element}
+ */
 export default function Historial() {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');

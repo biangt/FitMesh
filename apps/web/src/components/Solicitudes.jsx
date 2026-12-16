@@ -1,16 +1,24 @@
+/** @fileoverview Solicitudes de ingreso pendientes. */
+
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { filtrar } from '../utils/buscar.js';
 import { useActualizarCada } from '../utils/useActualizarCada.js';
 import Buscador, { SinResultados } from './Buscador.jsx';
 
-// Lista de pedidos de ingreso. Solo la ve (y la API solo la permite) la persona dueña.
+/**
+ * Lista de pedidos de ingreso. Solo la ve (y la API solo la permite) la persona dueña.
+ * @returns {?JSX.Element}
+ */
 export default function Solicitudes() {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
 
-  // silencioso = consulta automática de fondo: si falla (ej: sin señal un instante) no mostramos error
+  /**
+   * silencioso = consulta automática de fondo: si falla (ej: sin señal un instante) no mostramos error
+   * @param {boolean} [silencioso=false]
+   */
   const cargar = useCallback(async (silencioso = false) => {
     try {
       setLista((await api('/membresias/pendientes')).solicitudes);
@@ -22,6 +30,12 @@ export default function Solicitudes() {
   useEffect(() => { cargar(); }, [cargar]);
   useActualizarCada(() => cargar(true)); // las solicitudes nuevas aparecen solas
 
+  /**
+   * Aprueba o rechaza una solicitud.
+   * @param {number} id
+   * @param {'aprobar'|'rechazar'} accion
+   * @param {object} [body]
+   */
   async function resolver(id, accion, body) {
     setError('');
     try {

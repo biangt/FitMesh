@@ -1,7 +1,11 @@
+/** @fileoverview Router principal: monta cada grupo de rutas bajo /api. */
+
 const { Router } = require('express');
 
+/** @type {import('express').Router} */
 const router = Router();
 
+/** Chequeo de que la API está viva (lo pueden usar los monitores). */
 router.get('/health', (req, res) => {
   res.json({ ok: true, servicio: 'fitmesh-api' });
 });

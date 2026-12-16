@@ -1,8 +1,10 @@
-// Capa "route": define qué dirección llama a qué controller.
+/** @fileoverview Capa "route": define qué dirección llama a qué controller. */
+
 const { Router } = require('express');
 const controller = require('../controllers/auth.controller');
 const { requireAuth } = require('../middlewares/auth');
 
+/** @type {import('express').Router} */
 const router = Router();
 
 router.post('/register', controller.registrar);
